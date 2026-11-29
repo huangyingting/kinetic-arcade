@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { getGame, starsFor } from "@/games/catalog";
+import { boardBus } from "@/lib/server/boards";
+import { fail } from "@/lib/server/http";
+
+const Body = z.object({
+  gameId: z.string().max(40),
+  diff: z.enum(["easy", "medium", "hard"]),
+  players: z.number().int().min(1).max(2),
+  score: z.number().int().min(0).max(100_000),
+  secs: z.number().int().min(1).max(600),
+});
+
+/** Records one finished round. Stars are recomputed server-side from the catalog thresholds. */
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return fail(401, "UNAUTHORIZED");
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail(400, "INVALID_BODY");
+  const b = parsed.data;
+  const meta = getGame(b.gameId);
+  if (!meta) return fail(404, "GAME_NOT_FOUND");
+  if (b.secs > meta.duration + 5) return fail(400, "INVALID_DURATION");
+
+  const prior = await db.select({ id: schema.round.id }).from(schema.round)
+    .where(and(eq(schema.round.userId, session.user.id), eq(schema.round.gameId, b.gameId))).limit(1);
+  const stars = starsFor(meta, b.diff, b.score);
+  const row = {
+    id: crypto.randomUUID(), userId: session.user.id, gameId: b.gameId, diff: b.diff, players: b.players,
+    score: b.score, stars, secs: b.secs, firstTry: prior.length === 0, createdAt: new Date(),
+  };
+  await db.insert(schema.round).values(row);
+  boardBus.emit("round", { kind: (session.user as { accountKind?: string }).accountKind ?? "family" });
+  return NextResponse.json({ id: row.id, stars, firstTry: row.firstTry });
+}

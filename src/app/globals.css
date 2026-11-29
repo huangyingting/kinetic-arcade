@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-ink: #1e1b4b;
+  --color-paper: #fffbf2;
+  --color-brand: #f97316;
+  --color-brand-dark: #c2410c;
+  --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-extrabold transition active:scale-95 disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] hover:brightness-110;
+}
+@utility btn-ghost {
+  @apply btn bg-white text-ink ring-2 ring-ink/10 hover:ring-ink/30;
+}
+@utility card {
+  @apply rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink/5;
 }
