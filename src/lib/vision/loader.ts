@@ -5,12 +5,13 @@
 //  • one PoseLandmarker singleton per model variant, numPoses via setOptions
 //  • try GPU delegate first, fall back to CPU on failure
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
+import { asset } from "@/lib/site";
 
 export type PoseModel = "lite" | "full" | "heavy";
 export type Delegate = "GPU" | "CPU";
 
 const CACHE = "vision-assets-v1";
-const WASM_BASE = "/mediapipe/wasm";
+const WASM_BASE = asset("/mediapipe/wasm");
 
 // ── download progress store (read with useSyncExternalStore) ───────────────
 export interface Progress { loaded: number; total: number }
@@ -97,7 +98,7 @@ export async function getPoseLandmarker(model: PoseModel, numPoses: number): Pro
   }
   if (!slot) {
     const s: Slot = { model, numPoses, delegate: null, task: null! };
-    s.task = Promise.all([getFileset(), fetchAsset(`/models/pose_landmarker_${model}.task`)]).then(([fs, buf]) =>
+    s.task = Promise.all([getFileset(), fetchAsset(asset(`/models/pose_landmarker_${model}.task`))]).then(([fs, buf]) =>
       withDelegate(
         (delegate) =>
           PoseLandmarker.createFromOptions(fs, {

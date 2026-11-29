@@ -2,9 +2,10 @@
 import type { GameModule } from "@/lib/engine/types";
 
 export const LOADERS: Record<string, () => Promise<{ default: GameModule }>> = {
-  "fruit-chop": () => import("./fruit-chop"),
-  "bubble-pop": () => import("./bubble-pop"),
-  "star-jacks": () => import("./star-jacks"),
-  "wall-dodge": () => import("./wall-dodge"),
-  "pose-match": () => import("./pose-match"),
+  "shadow-boxer": () => import("./shadow-boxer"),
+  "reflex-grid": () => import("./reflex-grid"),
+  "laser-run": () => import("./laser-run"),
+  "squat-forge": () => import("./squat-forge"),
+  "zen-flow": () => import("./zen-flow"),
+  "hiit-blitz": () => import("./hiit-blitz"),
 };

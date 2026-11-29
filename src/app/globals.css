@@ -1,27 +1,67 @@
 @import "tailwindcss";
 
-@theme {
-  --color-ink: #1e1b4b;
-  --color-paper: #fffbf2;
-  --color-brand: #f97316;
-  --color-brand-dark: #c2410c;
-  --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+@theme {
+  --color-bg: #05060d;
+  --color-panel: #0b0e1b;
+  --color-panel-2: #11152a;
+  --color-fg: #f5f7ff;
+  --color-mute: #8d95b3;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-lime: #c6ff3d;
+  --color-cyan: #3df5ff;
+  --color-pink: #ff3d9a;
+  --color-violet: #8b5cff;
+  --color-amber: #ffb23d;
+  --color-red: #ff4d4d;
+
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 }
+
+html { color-scheme: dark; }
+body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(139 92 255 / 0.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgb(198 255 61 / 0.07), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+  color: var(--color-fg);
+}
+::selection { background: var(--color-lime); color: #000; }
+
+@utility font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-extrabold transition active:scale-95 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-wide transition active:scale-[.97] disabled:pointer-events-none disabled:opacity-40;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white shadow-[0_4px_0_var(--color-brand-dark)] hover:brightness-110;
+  @apply btn bg-lime text-black shadow-[0_0_0_1px_rgb(198_255_61/.4),0_8px_30px_-6px_rgb(198_255_61/.55)] hover:brightness-110;
 }
 @utility btn-ghost {
-  @apply btn bg-white text-ink ring-2 ring-ink/10 hover:ring-ink/30;
+  @apply btn bg-white/5 text-fg ring-1 ring-white/15 backdrop-blur hover:bg-white/10;
 }
 @utility card {
-  @apply rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink/5;
+  @apply rounded-3xl border border-line bg-panel/80 p-6 backdrop-blur;
+}
+@utility eyebrow {
+  @apply text-xs font-semibold uppercase tracking-[0.2em] text-lime;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white/5 px-3 py-1 text-xs font-medium text-mute;
+}
+@utility seg {
+  @apply inline-flex rounded-full border border-line bg-white/5 p-1;
+}
+@utility seg-item {
+  @apply rounded-full px-4 py-1.5 text-sm font-medium text-mute transition hover:text-fg;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-white/5 px-4 py-3 text-fg placeholder:text-mute/70 focus:border-lime/60 focus:outline-none;
 }

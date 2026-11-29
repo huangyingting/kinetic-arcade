@@ -50,7 +50,7 @@ export interface Stage {
   fx: Fx;
 }
 
-export type Sfx = "pop" | "slice" | "bomb" | "star" | "tick" | "go" | "win" | "miss" | "whoosh";
+export type Sfx = "pop" | "slice" | "bomb" | "star" | "tick" | "go" | "win" | "miss" | "whoosh" | "hit" | "perfect" | "beat" | "rep" | "laser" | "chime";
 
 export interface GameCtx {
   stage: Stage;
@@ -74,7 +74,15 @@ export interface AiIntent {
   hands?: [Vec | null, Vec | null];
   jump?: boolean;
   squat?: boolean;
+  /** Controlled squat depth 0..1 (overrides `squat`), for tempo-based games. */
+  depth?: number;
   jack?: boolean;
+  /** Step sideways, in torso lengths (− = screen-left). */
+  shift?: number;
+  /** Leg shape: wide stance or tree pose (one foot lifted to the knee). */
+  feet?: "wide" | "tree";
+  /** Drive this knee up (0 = screen-left, 1 = screen-right). */
+  knee?: 0 | 1;
 }
 
 export interface GameInstance {

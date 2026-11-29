@@ -1,6 +1,6 @@
 "use client";
-// Device-local state. Like the original, kids' data (nicknames, bests, the
-// free-trial counter) lives in localStorage; nothing here leaves the device.
+// Device-local state: settings, personal bests and the free-trial counter live
+// in localStorage, so guests get a full experience without an account.
 import { useSyncExternalStore } from "react";
 import type { PoseModel } from "@/lib/vision/loader";
 
@@ -25,15 +25,15 @@ function store<T>(key: string, initial: T) {
   };
 }
 
-export interface Settings { poseModel: PoseModel; sfx: boolean; voice: boolean; skeleton: boolean; nickname: string }
-export const settings = store<Settings>("motion:settings", { poseModel: "full", sfx: true, voice: true, skeleton: true, nickname: "" });
+export interface Settings { poseModel: PoseModel; sfx: boolean; voice: boolean; skeleton: boolean; weightKg: number }
+export const settings = store<Settings>("kinetic:settings", { poseModel: "full", sfx: true, voice: true, skeleton: true, weightKg: 70 });
 
 export interface Progress { best: Record<string, number>; stars: Record<string, number>; rounds: number }
-export const progress = store<Progress>("motion:progress", { best: {}, stars: {}, rounds: 0 });
+export const progress = store<Progress>("kinetic:progress", { best: {}, stars: {}, rounds: 0 });
 
-/** Rounds played without an account (the original allows two). */
+/** Rounds a guest can play before being asked to sign up. */
 export const TRIAL_ROUNDS = 2;
-export const trial = store<{ used: number }>("motion:trial", { used: 0 });
+export const trial = store<{ used: number }>("kinetic:trial", { used: 0 });
 
 export function useStore<T>(s: { get(): T; subscribe(l: () => void): () => void; initial: T }): T {
   return useSyncExternalStore(s.subscribe, s.get, () => s.initial);

@@ -13,8 +13,8 @@ type Status = "wait" | "run" | "ok" | "warn" | "fail";
 interface Item { status: Status; text: string }
 const KEYS = ["camera", "light", "framing", "speed"] as const;
 type Key = (typeof KEYS)[number];
-const LABEL: Record<Key, string> = { camera: "Camera", light: "Lighting", framing: "Standing spot", speed: "Computer speed" };
-const ICON: Record<Status, string> = { wait: "○", run: "◌", ok: "✅", warn: "⚠️", fail: "❌" };
+const LABEL: Record<Key, string> = { camera: "Camera", light: "Lighting", framing: "Play space", speed: "Tracking speed" };
+const DOT: Record<Status, string> = { wait: "bg-white/15", run: "bg-cyan animate-pulse-dot", ok: "bg-lime", warn: "bg-amber", fail: "bg-red" };
 
 export function DeviceCheck() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -83,27 +83,33 @@ export function DeviceCheck() {
       }
       await new Promise((r) => setTimeout(r, 100));
     }
-    set("framing", ok ? { status: "ok", text: "Head to toe in view. Perfect for every game." }
-      : upper ? { status: "warn", text: "Upper body only. Fine for hand games; step back further for jumping games." }
+    set("framing", ok ? { status: "ok", text: "Head to toe in view. Ready for every game." }
+      : upper ? { status: "warn", text: "Upper body only. Fine for Shadow Boxer and Reflex Grid; step back for full-body games." }
       : { status: "fail", text: "Couldn't see you. Stand 2–3 m in front of the camera." });
     setRunning(false);
   }
 
   return (
     <>
-      <h1 className="text-4xl font-black">Device check</h1>
-      <p className="mt-2 text-ink/60">One minute: camera, light, where to stand, and which movement model this computer can run smoothly.</p>
-      <div className="mt-6 grid gap-6 md:grid-cols-2">
-        <video ref={videoRef} playsInline muted className="aspect-video w-full -scale-x-100 rounded-3xl bg-ink object-cover" />
-        <ul className="card space-y-3">
-          {KEYS.map((k) => (
-            <li key={k} className="flex gap-3">
-              <span className="w-6 text-center">{ICON[items[k].status]}</span>
-              <div><p className="font-black">{LABEL[k]}</p><p className="text-sm text-ink/60">{items[k].text}</p></div>
-            </li>
-          ))}
-          <button className="btn-primary w-full" onClick={run} disabled={running}>{running ? "Checking…" : "Start check"}</button>
-        </ul>
+      <p className="eyebrow">Setup</p>
+      <h1 className="mt-3 font-display text-5xl font-bold">30-second setup check</h1>
+      <p className="mt-3 max-w-2xl text-mute">Checks your camera, lighting and play space, and benchmarks which motion model this device runs smoothly. The best one is saved automatically.</p>
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="relative overflow-hidden rounded-3xl border border-line bg-black">
+          <video ref={videoRef} playsInline muted className="aspect-video w-full -scale-x-100 object-cover" />
+          {!running && items.camera.status === "wait" && <p className="absolute inset-0 grid place-items-center text-sm text-mute">Camera preview appears here</p>}
+        </div>
+        <div className="card flex flex-col">
+          <ul className="space-y-4">
+            {KEYS.map((k) => (
+              <li key={k} className="flex gap-3">
+                <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[items[k].status]}`} />
+                <div><p className="font-semibold">{LABEL[k]}</p><p className="text-sm text-mute">{items[k].text || "Not checked yet"}</p></div>
+              </li>
+            ))}
+          </ul>
+          <button className="btn-primary mt-6 w-full" onClick={run} disabled={running}>{running ? "Checking…" : items.camera.status === "wait" ? "Start check" : "Run again"}</button>
+        </div>
       </div>
     </>
   );

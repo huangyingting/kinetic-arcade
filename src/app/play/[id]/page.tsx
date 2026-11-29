@@ -17,9 +17,9 @@ export default async function PlayPage({ params }: PageProps<"/play/[id]">) {
   const meta = getGame((await params).id);
   if (!meta) notFound();
   return (
-    <main className="mx-auto max-w-7xl px-3 py-4">
-      <Suspense fallback={<div className="card mx-auto h-96 max-w-xl" />}>
-        <PlayClient meta={meta} />
+    <main className="mx-auto max-w-[1600px] px-3 py-6">
+      <Suspense fallback={<div className="card mx-auto h-96 max-w-5xl" />}>
+        <PlayClient key={meta.id} meta={meta} />
       </Suspense>
     </main>
   );

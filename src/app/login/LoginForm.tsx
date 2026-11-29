@@ -1,12 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export function LoginForm() {
-  const router = useRouter(), next = useSearchParams().get("next") ?? "/account";
-  const [mode, setMode] = useState<"in" | "up">("in");
-  const [kind, setKind] = useState<"family" | "class">("family");
+  const q = useSearchParams(), router = useRouter(), next = q.get("next") ?? "/account";
+  const [mode, setMode] = useState<"in" | "up">(q.get("mode") === "up" ? "up" : "in");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -15,39 +15,35 @@ export function LoginForm() {
     const email = String(fd.get("email")), password = String(fd.get("password"));
     const res = mode === "in"
       ? await authClient.signIn.email({ email, password })
-      : await authClient.signUp.email({ email, password, name: String(fd.get("name") || email.split("@")[0]), accountKind: kind });
+      : await authClient.signUp.email({ email, password, name: String(fd.get("name") || email.split("@")[0]), weightKg: Number(fd.get("weight")) || 70 });
     setBusy(false);
     if (res.error) return setErr(res.error.message ?? "Something went wrong");
     router.push(next.startsWith("/") ? next : "/account");
     router.refresh();
   }
 
-  const input = "w-full rounded-xl bg-paper px-4 py-3 ring-1 ring-ink/10 focus:outline-none focus:ring-2 focus:ring-brand";
   return (
-    <div className="card">
-      <h1 className="text-3xl font-black">{mode === "in" ? "Welcome back" : "Create a grown-up account"}</h1>
-      <p className="mt-1 text-sm text-ink/60">Kids never sign up. They play under a nickname that stays on this device.</p>
+    <div className="card !p-8">
+      <p className="eyebrow">{mode === "in" ? "Welcome back" : "Join free"}</p>
+      <h1 className="mt-2 font-display text-3xl font-bold">{mode === "in" ? "Sign in to KINETIC" : "Create your account"}</h1>
+      <p className="mt-2 text-sm text-mute">{mode === "in" ? "Pick up your streak where you left off." : "Save every round, build streaks, climb the boards and get AI coaching."}</p>
       <form action={submit} className="mt-6 space-y-3">
         {mode === "up" && (
-          <>
-            <input name="name" placeholder="Nickname shown on leaderboards" className={input} maxLength={24} />
-            <div className="flex gap-2">
-              {(["family", "class"] as const).map((k) => (
-                <button type="button" key={k} onClick={() => setKind(k)} className={`flex-1 rounded-xl py-2 font-bold ring-1 ${kind === k ? "bg-ink text-white ring-ink" : "ring-ink/10"}`}>
-                  {k === "family" ? "🏠 Family" : "🏫 Teacher / class"}
-                </button>
-              ))}
-            </div>
-          </>
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <input name="name" placeholder="Display name" className="input" maxLength={24} />
+            <div className="relative"><input name="weight" type="number" min={30} max={250} placeholder="70" className="input pr-10" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">kg</span></div>
+          </div>
         )}
-        <input name="email" type="email" required placeholder="Email" autoComplete="email" className={input} />
-        <input name="password" type="password" required minLength={8} placeholder="Password (8+ characters)" autoComplete={mode === "in" ? "current-password" : "new-password"} className={input} />
-        {err && <p className="text-sm font-bold text-red-600">{err}</p>}
-        <button className="btn-primary w-full" disabled={busy}>{busy ? "…" : mode === "in" ? "Sign in" : "Sign up"}</button>
+        <input name="email" type="email" required placeholder="Email" autoComplete="email" className="input" />
+        <input name="password" type="password" required minLength={8} placeholder="Password (8+ characters)" autoComplete={mode === "in" ? "current-password" : "new-password"} className="input" />
+        {mode === "up" && <p className="text-xs text-mute">Weight is used only to estimate calories. You can change it any time.</p>}
+        {err && <p className="text-sm text-red">{err}</p>}
+        <button className="btn-primary w-full !py-3.5" disabled={busy}>{busy ? "…" : mode === "in" ? "Sign in" : "Create account"}</button>
       </form>
-      <button className="mt-4 w-full text-sm font-bold text-brand" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(null); }}>
-        {mode === "in" ? "No account yet? Sign up free" : "Already have an account? Sign in"}
+      <button className="mt-5 w-full text-sm text-mute hover:text-fg" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(null); }}>
+        {mode === "in" ? <>New here? <span className="font-semibold text-lime">Create a free account</span></> : <>Already have an account? <span className="font-semibold text-lime">Sign in</span></>}
       </button>
+      <p className="mt-6 text-center text-xs text-mute">Or <Link href="/games" className="underline">play 2 rounds as a guest</Link></p>
     </div>
   );
 }

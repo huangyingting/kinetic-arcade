@@ -10,14 +10,13 @@ const google =
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } }
     : undefined;
 
-// Accounts are for grown-ups only; kids play under device-local nicknames.
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
   socialProviders: google,
   user: {
     additionalFields: {
-      accountKind: { type: "string", required: false, defaultValue: "family", input: true },
+      weightKg: { type: "number", required: false, defaultValue: 70, input: true },
     },
   },
   plugins: [nextCookies()],

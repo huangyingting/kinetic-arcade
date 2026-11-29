@@ -4,10 +4,11 @@ import { BONES } from "@/lib/vision/landmarks";
 import type { VisionLoop } from "@/lib/vision/loop";
 import { audio } from "./audio";
 import { DemoBot } from "./bot";
+import { NEON, cue, font, glow, studio } from "./draw";
 import { Fx } from "./fx";
 import { mulberry32 } from "./math";
 import { Rig, toRaw, type RawPose } from "./rig";
-import type { GameCtx, GameInstance, GameModule, Stage, Vec } from "./types";
+import type { GameCtx, GameInstance, GameModule, Sfx, Stage, Vec } from "./types";
 
 export type Phase = "ready" | "countdown" | "play" | "done";
 
@@ -28,6 +29,8 @@ export interface RunnerOptions {
   demo: boolean;
   showSkeleton: boolean;
   seed: number;
+  /** Silence all sound and voice (landing-page hero loop). */
+  muted?: boolean;
   onPhase(p: Phase, info?: { missing?: string[] }): void;
   onFinish(r: RoundResult): void;
 }
@@ -51,6 +54,7 @@ export class GameRunner {
   private lastBeat = -1;
   private ro: ResizeObserver;
   private paused = false;
+  private t = 0;
 
   constructor(private o: RunnerOptions) {
     this.g = o.canvas.getContext("2d")!;
@@ -96,10 +100,12 @@ export class GameRunner {
         if (at) fx.text(label ?? (pts > 0 ? `+${pts}` : `${pts}`), at.x, at.y, pts >= 0 ? "#fde047" : "#f87171", 44 * this.stage.ui);
       },
       stat: (i, label, value) => { if (stats[i]) stats[i][label] = value; },
-      sfx: (n) => audio.play(n),
-      say: (t) => audio.say(t),
+      sfx: (n) => this.sfx(n),
+      say: (t) => { if (!this.o.muted) audio.say(t); },
     };
   }
+
+  private sfx(n: Sfx) { if (!this.o.muted) audio.play(n); }
 
   start() {
     this.last = performance.now();
@@ -122,11 +128,12 @@ export class GameRunner {
   private setPhase(p: Phase, info?: { missing?: string[] }) {
     this.phase = p; this.phaseAt = performance.now();
     this.o.onPhase(p, info);
-    if (p === "countdown") audio.say(this.o.meta.steps[1] ?? "Get ready!");
+    if (p === "countdown" && !this.o.muted) audio.say(this.o.meta.steps[1] ?? "Get ready!");
   }
 
   private frame(dt: number, now: number) {
     const { stage, rig, o, ctx } = this;
+    this.t += dt;
     // 1. Input: new detector frame, or demo bots.
     let poses: RawPose[] | undefined;
     if (o.demo) {
@@ -144,13 +151,13 @@ export class GameRunner {
       if (!missing.length && since > 0.8) this.setPhase("countdown");
     } else if (this.phase === "countdown") {
       const beat = Math.ceil(COUNTDOWN - since);
-      if (beat !== this.lastBeat && beat > 0) { this.lastBeat = beat; audio.play("tick"); }
-      if (since >= COUNTDOWN) { audio.play("go"); this.setPhase("play"); }
+      if (beat !== this.lastBeat && beat > 0) { this.lastBeat = beat; this.sfx("tick"); }
+      if (since >= COUNTDOWN) { this.sfx("go"); this.setPhase("play"); }
     } else if (this.phase === "play") {
       ctx.dt = dt; ctx.clock += dt; ctx.heat = Math.min(1, ctx.clock / o.meta.duration);
       this.game.update(ctx);
       if (ctx.clock >= o.meta.duration) {
-        audio.play("win");
+        this.sfx("win");
         this.setPhase("done");
         o.onFinish({ scores: rig.players.map((p) => Math.round(p.score)), stats: this.stats, secs: Math.round(ctx.clock) });
       }
@@ -173,96 +180,108 @@ export class GameRunner {
       g.translate(W, 0); g.scale(-1, 1);
       g.drawImage(v, W - m.ox - v.videoWidth * m.s, m.oy, v.videoWidth * m.s, v.videoHeight * m.s);
       g.restore();
-      g.fillStyle = "rgba(15,23,42,.25)"; g.fillRect(0, 0, W, H);
+      const shade = g.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, "rgba(5,6,13,.55)"); shade.addColorStop(0.25, "rgba(5,6,13,.25)"); shade.addColorStop(1, "rgba(5,6,13,.45)");
+      g.fillStyle = shade; g.fillRect(0, 0, W, H);
     } else {
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, this.o.meta.id === "star-jacks" ? "#0b1030" : "#7dd3fc");
-      grd.addColorStop(1, this.o.meta.id === "star-jacks" ? "#312e81" : "#bbf7d0");
-      g.fillStyle = grd; g.fillRect(0, 0, W, H);
+      studio(g, W, H, this.o.meta.accent[0] + "40", this.phase === "play" ? this.t : 0);
     }
     if (this.rig.players.length > 1) {
-      g.strokeStyle = "rgba(255,255,255,.5)"; g.setLineDash([12, 12]); g.lineWidth = 3;
-      g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
+      g.save(); g.strokeStyle = "rgba(255,255,255,.35)"; g.setLineDash([10, 14]); g.lineWidth = 2;
+      g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.restore();
     }
   }
 
-  /** Cartoon avatar over each tracked body (with a skeleton when enabled). */
+  /** Neon skeleton over each tracked body: a full avatar in scene/demo mode, a light overlay on camera. */
   private drawPlayers() {
     const { g, obj } = this.stage;
     const avatar = this.o.module.backdrop === "scene" || this.o.demo;
     for (const p of this.rig.players) {
       const b = p.body;
-      if (!b || !p.present) continue;
-      if (avatar || this.o.showSkeleton) {
-        g.lineCap = "round";
-        g.strokeStyle = avatar ? p.color : "rgba(255,255,255,.7)";
-        g.lineWidth = avatar ? Math.max(8, b.torso * 0.16) : 4 * obj;
+      if (!b || !p.present || !(avatar || this.o.showSkeleton)) continue;
+      g.save();
+      g.lineCap = "round"; g.lineJoin = "round";
+      const w = avatar ? Math.max(4, b.torso * 0.065) : Math.max(3, 4 * obj);
+      // Soft body fill for the avatar.
+      if (avatar) {
+        g.strokeStyle = p.color + "18"; g.lineWidth = w * 2.4;
         g.beginPath();
-        for (const [a, c] of BONES) {
-          if (b.vis[a] < 0.5 || b.vis[c] < 0.5) continue;
-          g.moveTo(b.pts[a].x, b.pts[a].y); g.lineTo(b.pts[c].x, b.pts[c].y);
-        }
+        for (const [a, c] of BONES) { if (b.vis[a] < 0.5 || b.vis[c] < 0.5) continue; g.moveTo(b.pts[a].x, b.pts[a].y); g.lineTo(b.pts[c].x, b.pts[c].y); }
         g.stroke();
       }
+      glow(g, p.color, avatar ? 16 * obj : 10 * obj);
+      g.strokeStyle = avatar ? p.color : p.color + "cc"; g.lineWidth = w;
+      g.beginPath();
+      for (const [a, c] of BONES) { if (b.vis[a] < 0.5 || b.vis[c] < 0.5) continue; g.moveTo(b.pts[a].x, b.pts[a].y); g.lineTo(b.pts[c].x, b.pts[c].y); }
+      g.stroke();
+      g.fillStyle = "#fff";
+      for (const l of [...b.elbows, ...b.knees]) if (l.ok) { g.beginPath(); g.arc(l.pos.x, l.pos.y, w * 0.55, 0, Math.PI * 2); g.fill(); }
       if (avatar) {
-        g.fillStyle = "#fde2c4"; g.strokeStyle = p.color; g.lineWidth = 5 * obj;
-        circle(g, b.head.pos, b.head.r * 0.85, true, true);
-        g.fillStyle = "#1f2937";
-        const e = b.head.r * 0.28;
-        circle(g, { x: b.head.pos.x - e, y: b.head.pos.y - e * 0.2 }, e * 0.28, true);
-        circle(g, { x: b.head.pos.x + e, y: b.head.pos.y - e * 0.2 }, e * 0.28, true);
-        g.beginPath(); g.arc(b.head.pos.x, b.head.pos.y + e * 0.5, e * 0.9, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+        g.lineWidth = w * 0.8; g.strokeStyle = p.color;
+        circle(g, b.head.pos, b.head.r * 0.72, false, true);
+        g.fillStyle = p.color + "33"; circle(g, b.head.pos, b.head.r * 0.72, true);
       }
       for (const h of b.hands) {
         if (!h.ok) continue;
-        g.fillStyle = p.color + "cc"; g.strokeStyle = "#fff"; g.lineWidth = 4 * obj;
-        circle(g, h.pos, h.r * 0.55, true, true);
+        g.fillStyle = p.color; g.strokeStyle = "#fff"; g.lineWidth = 3 * obj;
+        circle(g, h.pos, h.r * (avatar ? 0.42 : 0.32), true, true);
       }
+      g.restore();
     }
   }
 
   private drawHud(since: number) {
-    const { g, W, H, ui } = this.stage, meta = this.o.meta;
-    g.textAlign = "center"; g.textBaseline = "middle";
+    const { g, W, H, ui } = this.stage, meta = this.o.meta, n = this.rig.players.length;
     if (this.phase === "play" || this.phase === "done") {
-      const left = Math.max(0, Math.ceil(meta.duration - this.ctx.clock));
-      pill(g, W / 2, 46 * ui, `⏱ ${left}s`, left <= 5 ? "#ef4444" : "#0f172a", 40 * ui);
+      const left = Math.max(0, meta.duration - this.ctx.clock);
+      // Round progress: a thin bar on the top edge plus a seconds readout.
+      g.save(); g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(0, 0, W, 6 * ui);
+      glow(g, meta.accent[0], 12 * ui); g.fillStyle = left <= 5 ? NEON.red : meta.accent[0]; g.fillRect(0, 0, W * (1 - left / meta.duration), 6 * ui); g.restore();
+      glass(g, W / 2 - 70 * ui, 22 * ui, 140 * ui, 56 * ui);
+      cue(g, `${Math.ceil(left)}s`, W / 2, 50 * ui, 34 * ui, left <= 5 ? NEON.red : NEON.white);
       this.rig.players.forEach((p) => {
-        const x = this.rig.players.length > 1 ? (p.zone.x0 + p.zone.x1) / 2 : 160 * ui; // top-left: DOM controls own the top-right
-        pill(g, x, (this.rig.players.length > 1 ? 110 : 46) * ui, `${p.name}  ${Math.round(p.score)} ${meta.unit}`, p.color, 34 * ui);
+        const label = n > 1 ? p.name : "SCORE";
+        const x = n > 1 ? (p.zone.x0 + p.zone.x1) / 2 - 110 * ui : 24 * ui, y = n > 1 ? 92 * ui : 22 * ui;
+        glass(g, x, y, 220 * ui, 78 * ui);
+        g.save(); g.textAlign = "left"; g.textBaseline = "alphabetic";
+        g.font = font(700, 15 * ui); g.fillStyle = p.color; g.fillText(label, x + 18 * ui, y + 26 * ui);
+        const sc = String(Math.round(p.score));
+        g.font = font(800, 40 * ui); g.fillStyle = NEON.white; g.fillText(sc, x + 18 * ui, y + 64 * ui);
+        const sw = g.measureText(sc).width;
+        g.font = font(600, 16 * ui); g.fillStyle = "rgba(255,255,255,.5)"; g.fillText(meta.unit, x + 26 * ui + sw, y + 64 * ui);
+        g.restore();
       });
     }
     if (this.phase === "countdown") {
-      const n = Math.ceil(COUNTDOWN - since);
-      const k = 1 - (since % 1);
-      g.font = `900 ${(160 + 80 * k) * ui}px ui-rounded, system-ui, sans-serif`;
-      g.fillStyle = "#fff"; g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 12 * ui;
-      g.strokeText(n > 0 ? String(n) : "GO!", W / 2, H / 2); g.fillText(n > 0 ? String(n) : "GO!", W / 2, H / 2);
+      const n = Math.ceil(COUNTDOWN - since), k = 1 - (since % 1);
+      g.save(); g.fillStyle = `rgba(5,6,13,${0.35 * k})`; g.fillRect(0, 0, W, H); g.restore();
+      cue(g, n > 0 ? String(n) : "GO", W / 2, H / 2, (170 + 90 * k) * ui, n > 0 ? NEON.white : NEON.lime);
+      cue(g, meta.name.toUpperCase(), W / 2, H / 2 + 170 * ui, 30 * ui, meta.accent[0]);
     }
     if (this.phase === "ready") {
       for (const p of this.rig.players) {
-        const cx = (p.zone.x0 + p.zone.x1) / 2;
-        g.setLineDash([18, 14]); g.lineWidth = 6 * ui; g.strokeStyle = p.present ? "#22c55e" : "rgba(255,255,255,.85)";
-        const w = (p.zone.x1 - p.zone.x0) * 0.5, h = H * 0.8;
-        roundRect(g, cx - w / 2, H * 0.1, w, h, 40 * ui); g.stroke(); g.setLineDash([]);
-        g.font = `800 ${38 * ui}px ui-rounded, system-ui, sans-serif`; g.fillStyle = "#fff";
-        g.fillText(p.present ? "✓ Hold still…" : meta.framing === "full" ? "Step back: head to toe in view" : "Step in: show your upper body", cx, H * 0.5);
+        const cx = (p.zone.x0 + p.zone.x1) / 2, ok = p.present;
+        const w = (p.zone.x1 - p.zone.x0) * (n > 1 ? 0.6 : 0.36), h = H * 0.82, x = cx - w / 2, y = H * 0.09;
+        g.save(); g.strokeStyle = ok ? NEON.lime : "rgba(255,255,255,.7)"; g.lineWidth = 5 * ui; glow(g, ok ? NEON.lime : "transparent", 20 * ui);
+        // Corner brackets rather than a full box.
+        const c = 48 * ui;
+        for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+          g.beginPath(); g.moveTo(px, py + dy * c); g.lineTo(px, py); g.lineTo(px + dx * c, py); g.stroke();
+        }
+        g.restore();
+        cue(g, ok ? "LOCKED ON · hold still" : meta.framing === "full" ? "Step back · head to toe in frame" : "Step in · waist up in frame", cx, H * 0.5, 34 * ui, ok ? NEON.lime : NEON.white);
       }
     }
   }
+}
+
+function glass(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.save(); g.fillStyle = "rgba(6,8,18,.62)"; g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1.5;
+  g.beginPath(); g.roundRect(x, y, w, h, Math.min(18, h / 3)); g.fill(); g.stroke(); g.restore();
 }
 
 function circle(g: CanvasRenderingContext2D, p: Vec, r: number, fill = false, stroke = false) {
   g.beginPath(); g.arc(p.x, p.y, Math.max(1, r), 0, Math.PI * 2);
   if (fill) g.fill();
   if (stroke) g.stroke();
-}
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath(); g.roundRect(x, y, w, h, r);
-}
-function pill(g: CanvasRenderingContext2D, x: number, y: number, text: string, bg: string, size: number) {
-  g.font = `800 ${size}px ui-rounded, system-ui, sans-serif`;
-  const w = g.measureText(text).width + size * 1.2, h = size * 1.6;
-  g.fillStyle = bg; g.globalAlpha = 0.85; roundRect(g, x - w / 2, y - h / 2, w, h, h / 2); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = "#fff"; g.fillText(text, x, y + size * 0.04);
 }

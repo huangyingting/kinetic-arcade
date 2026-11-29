@@ -1,70 +1,139 @@
 import Link from "next/link";
-import { GAMES } from "@/games/catalog";
+import { GAMES, kcalFor, type Tag } from "@/games/catalog";
+import { GameArt } from "@/components/GameArt";
 import { GameCard } from "@/components/GameCard";
+import { HeroDemo } from "@/components/HeroDemo";
 import { BoardPreview } from "@/components/Leaderboard";
 import { Rankings } from "@/components/Rankings";
+import { STATIC } from "@/lib/site";
+
+const GOALS: { tag: Tag; t: string; d: string; color: string }[] = [
+  { tag: "cardio", t: "Burn", d: "Heart rate up, fast.", color: "#ff3d9a" },
+  { tag: "strength", t: "Build", d: "Reps graded for depth and control.", color: "#ffb23d" },
+  { tag: "reflex", t: "React", d: "Reaction time to the millisecond.", color: "#3df5ff" },
+  { tag: "mobility", t: "Restore", d: "Balance, breath, stillness.", color: "#8b5cff" },
+];
 
 const STEPS = [
-  { t: "Open the site", d: "Any computer with a webcam works. For a whole class, plug into a projector or TV." },
-  { t: "Step back", d: "Stand 2–3 m from the camera so it can see you head to toe. Run the one-minute device check first." },
-  { t: "Move", d: "Jump, wave, squat. Your character copies you, and a friendly voice explains what to do." },
+  { t: "Prop up a laptop", d: "Any webcam works. Cast to a TV for the full-size experience. Clear about 2 m of floor." },
+  { t: "Step into frame", d: "The tracker locks onto 33 points on your body in about a second, no wearables needed." },
+  { t: "Move. Get scored.", d: "Every punch, rep and dodge is detected live. Your stats, streaks and calories are saved to your account." },
 ];
 
 export default function Home() {
+  const totalKcal = GAMES.reduce((a, g) => a + kcalFor(g, g.duration), 0);
   return (
-    <main className="mx-auto max-w-6xl px-5">
-      <section className="py-16 text-center">
-        <h1 className="text-5xl font-black leading-tight md:text-6xl">
-          {GAMES.length} motion games<br /><span className="text-brand">kids play with a webcam</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-ink/70">
-          For ages 3 to 18. Kids stand in front of a computer or projector and jump, run, wave and squat,
-          and the game moves with them. It runs in the browser: no controller, nothing to install.
-        </p>
-        <div className="mt-8 flex justify-center gap-3">
-          <Link href="/games" className="btn-primary text-lg">Play free →</Link>
-          <Link href="/play/fruit-chop?demo=1" className="btn-ghost text-lg">Watch a demo</Link>
-        </div>
-        <p className="mt-3 text-sm text-ink/50">Try two rounds without signing in.</p>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        {STEPS.map((s, i) => (
-          <div key={s.t} className="card">
-            <div className="grid h-10 w-10 place-items-center rounded-full bg-brand font-black text-white">{i + 1}</div>
-            <h3 className="mt-3 text-xl font-black">{s.t}</h3>
-            <p className="mt-1 text-ink/70">{s.d}</p>
+    <main>
+      {/* Hero */}
+      <section className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-14 lg:grid-cols-[1fr_1.15fr] lg:pt-24">
+        <div className="animate-rise">
+          <p className="eyebrow">The webcam workout arcade</p>
+          <h1 className="mt-5 font-display text-5xl font-bold leading-[1.02] md:text-7xl">
+            Your body is<br />the <span className="bg-gradient-to-r from-lime via-cyan to-violet bg-clip-text text-transparent">controller.</span>
+          </h1>
+          <p className="mt-6 max-w-lg text-lg leading-relaxed text-mute">
+            Box to the beat, dodge lasers, race your reaction time, and get every squat graded. Short, intense games
+            that track your whole body through a webcam. No app, no wearables, no gym.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <Link href="/games" className="btn-primary !px-7 !py-3.5 text-base">Start a free round</Link>
+            <Link href="/play/shadow-boxer?demo=1" className="btn-ghost !px-7 !py-3.5 text-base">Watch a demo</Link>
           </div>
-        ))}
+          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-mute">
+            {[STATIC ? "Free, no sign-up" : "2 rounds free, no sign-up", "Video stays on your device", "Works in Chrome, Edge, Safari"].map((t) => (
+              <li key={t} className="flex items-center gap-2"><span className="text-lime">✓</span>{t}</li>
+            ))}
+          </ul>
+        </div>
+        <HeroDemo />
       </section>
 
-      <section className="mt-16">
+      {/* Numbers */}
+      <section className="border-y border-line bg-panel/40">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-5 py-8 md:grid-cols-4">
+          {[[`${GAMES.length}`, "games, one per training goal"], ["33", "body points tracked live"], ["0", "video frames uploaded"], [`${totalKcal}`, "kcal to play them all (70 kg)"]].map(([n, l]) => (
+            <div key={l}><p className="font-display text-4xl font-bold">{n}</p><p className="mt-1 text-sm text-mute">{l}</p></div>
+          ))}
+        </div>
+      </section>
+
+      {/* Goals */}
+      <section className="mx-auto max-w-7xl px-5 pt-24">
+        <p className="eyebrow">Train with intent</p>
+        <h2 className="mt-3 font-display text-4xl font-bold">Pick a goal. We&apos;ll pick the game.</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-4">
+          {GOALS.map((x) => {
+            const games = GAMES.filter((g) => g.tags.includes(x.tag));
+            return (
+              <Link key={x.tag} href={`/games?focus=${x.tag}`} className="group card relative overflow-hidden transition hover:border-white/20">
+                <span className="absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-30 blur-2xl transition group-hover:opacity-60" style={{ background: x.color }} />
+                <p className="font-display text-3xl font-bold" style={{ color: x.color }}>{x.t}</p>
+                <p className="mt-2 text-sm text-mute">{x.d}</p>
+                <p className="mt-6 text-xs text-mute">{games.map((g) => g.name).join(" · ")}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Lineup */}
+      <section className="mx-auto max-w-7xl px-5 pt-24">
         <div className="flex items-end justify-between">
-          <h2 className="text-3xl font-black">Popular games</h2>
-          <Link href="/games" className="font-bold text-brand">All games →</Link>
+          <div>
+            <p className="eyebrow">The lineup</p>
+            <h2 className="mt-3 font-display text-4xl font-bold">Six games. Zero filler.</h2>
+          </div>
+          <Link href="/games" className="hidden text-sm font-semibold text-lime hover:underline sm:block">Browse all →</Link>
         </div>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {GAMES.slice(0, 6).map((g) => <GameCard key={g.id} g={g} />)}
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {GAMES.map((g, i) => <GameCard key={g.id} g={g} index={i} />)}
         </div>
       </section>
 
-      <section className="mt-16 grid gap-5 md:grid-cols-2">
-        <BoardPreview kind="family" title="🏠 Families" />
-        <BoardPreview kind="class" title="🏫 Classes" />
+      {/* How */}
+      <section className="mx-auto max-w-7xl px-5 pt-24">
+        <p className="eyebrow">How it works</p>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <div key={s.t} className="card">
+              <p className="font-display text-6xl font-bold text-white/10">0{i + 1}</p>
+              <h3 className="mt-2 font-display text-xl font-bold">{s.t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-mute">{s.d}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      <section className="mt-16">
-        <h2 className="text-3xl font-black">Game rankings</h2>
-        <Rankings />
-      </section>
+      {/* Community */}
+      {!STATIC && <section className="mx-auto max-w-7xl px-5 pt-24">
+        <p className="eyebrow">This week</p>
+        <h2 className="mt-3 font-display text-4xl font-bold">Live boards</h2>
+        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          <BoardPreview title="Calorie burn" sub="Active kcal this week, all games" q={{ period: "week", metric: "kcal" }} href="/leaderboard" />
+          <BoardPreview title="Shadow Boxer high scores" sub="Best single round this week" q={{ period: "week", game: "shadow-boxer" }} href="/leaderboard?game=shadow-boxer" />
+        </div>
+        <div className="mt-5"><Rankings /></div>
+      </section>}
 
-      <section className="mt-16 card">
-        <h2 className="text-2xl font-black">Private by design</h2>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-ink/70">
-          <li>Pose detection runs on-device (MediaPipe, WebGPU/WebGL with CPU fallback). No video is uploaded.</li>
-          <li>Accounts are for grown-ups. Kids play under a nickname stored only on this device.</li>
-          <li>Only round results (game, score, stars, duration) are saved to a signed-in account.</li>
-        </ul>
+      {/* Privacy + CTA */}
+      <section className="mx-auto max-w-7xl px-5 pt-24">
+        <div className="relative overflow-hidden rounded-[2rem] border border-line bg-panel p-10 md:p-14">
+          <div className="absolute inset-y-0 right-0 hidden w-1/2 opacity-60 md:block">
+            <GameArt g={GAMES[2]} className="h-full w-full" />
+            <div className="absolute inset-0 bg-gradient-to-r from-panel to-transparent" />
+          </div>
+          <div className="relative max-w-xl">
+            <p className="eyebrow">Private by design</p>
+            <h2 className="mt-3 font-display text-4xl font-bold">Your camera feed never leaves the room.</h2>
+            <p className="mt-4 leading-relaxed text-mute">
+              Pose tracking runs on your GPU with MediaPipe, right inside the browser. We store only round results such as score, duration and calories, and only if you sign in.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/check" className="btn-primary">Run the 30-second setup check</Link>
+              {!STATIC && <Link href="/login?mode=up" className="btn-ghost">Create free account</Link>}
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   );

@@ -31,6 +31,12 @@ const SFX: Record<Sfx, () => void> = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, "triangle", 0.14, 1, i * 0.12)),
   miss: () => tone(200, 0.25, "sawtooth", 0.1, 0.6),
   whoosh: () => noise(0.25, 0.12, 400),
+  hit: () => { noise(0.08, 0.35, 1200); tone(140, 0.12, "sine", 0.3, 0.5); },
+  perfect: () => { noise(0.08, 0.3, 1500); tone(180, 0.12, "sine", 0.3, 0.5); tone(1320, 0.16, "triangle", 0.1, 1.2, 0.03); },
+  beat: () => tone(70, 0.09, "sine", 0.22, 0.6),
+  rep: () => [660, 990].forEach((f, i) => tone(f, 0.12, "triangle", 0.1, 1, i * 0.05)),
+  laser: () => tone(1400, 0.18, "sawtooth", 0.05, 0.25),
+  chime: () => [528, 792].forEach((f, i) => tone(f, 0.9, "sine", 0.08, 1, i * 0.15)),
 };
 
 export const audio = {
@@ -42,7 +48,7 @@ export const audio = {
     if (!this.voice || typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.05; u.pitch = 1.15; u.lang = "en-US";
+    u.rate = 1.05; u.pitch = 1; u.lang = "en-US";
     speechSynthesis.speak(u);
   },
 };

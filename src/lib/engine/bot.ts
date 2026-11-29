@@ -6,7 +6,7 @@ import type { AiIntent, Vec } from "./types";
 /**
  * Procedural stand-in player for demo mode (no camera). It builds a stick
  * figure in screen space from the game's AiIntent and converts it back to
- * normalised landmarks, so it exercises the exact same rig as a real child.
+ * normalised landmarks, so it exercises the exact same rig as a real player.
  */
 export class DemoBot {
   private hands: [Vec, Vec];
@@ -15,6 +15,10 @@ export class DemoBot {
   private jackPhase = 0;
   private jackOn = false;
   private sway = Math.random() * 10;
+  private shiftX = 0;
+  private spread = 0;
+  private knee: [number, number] = [0, 0];
+  private tree = 0;
 
   constructor(private cx: number, private H: number) {
     const h = H * 0.78;
@@ -24,18 +28,20 @@ export class DemoBot {
   step(intent: AiIntent, dt: number, map: Mapper): RawPose {
     const H = this.H, h = H * 0.78, top = H * 0.12;
     this.sway += dt;
-    const cx = this.cx + Math.sin(this.sway * 0.7) * h * 0.02;
+    const torso = h * 0.3;
+    this.shiftX += ((intent.shift ?? 0) * torso - this.shiftX) * ease(dt, 7);
+    const cx = this.cx + this.shiftX + Math.sin(this.sway * 0.7) * h * 0.02;
 
     // Vertical: jump is a 0.5 s ballistic arc; squat is held while requested.
     if (intent.jump && this.jumpT < 0) this.jumpT = 0;
-    let lift = intent.squat ? h * 0.24 : 0;
+    let lift = intent.depth !== undefined ? h * 0.3 * clamp(intent.depth, 0, 1) : intent.squat ? h * 0.24 : 0;
     if (this.jumpT >= 0) {
       this.jumpT += dt;
       const k = this.jumpT / 0.5;
       lift = -Math.sin(Math.PI * clamp(k, 0, 1)) * h * 0.16;
       if (k >= 1) this.jumpT = -1;
     }
-    this.liftY += (lift - this.liftY) * ease(dt, 14);
+    this.liftY += (lift - this.liftY) * ease(dt, intent.depth !== undefined ? 30 : 14);
 
     if (intent.jack) { this.jackPhase += dt * 2.6; this.jackOn = Math.sin(this.jackPhase * Math.PI) > 0; }
     else this.jackOn = false;
@@ -43,11 +49,30 @@ export class DemoBot {
     const y = (f: number) => top + f * h + this.liftY * (f < 0.6 ? 1 : 0.35);
     const sh = { l: { x: cx - h * 0.1, y: y(0.2) }, r: { x: cx + h * 0.1, y: y(0.2) } };
     const hip = { l: { x: cx - h * 0.06, y: y(0.5) }, r: { x: cx + h * 0.06, y: y(0.5) } };
-    const spread = this.jackOn ? h * 0.16 : h * 0.06;
+    const wantSpread = this.jackOn ? h * 0.16 : intent.feet === "wide" ? h * 0.2 : h * 0.06;
+    this.spread += (wantSpread - this.spread) * ease(dt, this.jackOn ? 30 : 9);
+    const spread = this.spread;
+    this.tree += ((intent.feet === "tree" ? 1 : 0) - this.tree) * ease(dt, 6);
+    for (let i = 0; i < 2; i++) this.knee[i] += ((intent.knee === i ? 1 : 0) - this.knee[i]) * ease(dt, 16);
     const bend = Math.max(0, this.liftY) * 0.8;
-    const knee = { l: { x: cx - spread * 0.8 - bend * 0.5, y: y(0.72) }, r: { x: cx + spread * 0.8 + bend * 0.5, y: y(0.72) } };
     const groundY = top + 0.93 * h + Math.min(0, this.liftY);
-    const ankle = { l: { x: cx - spread, y: groundY }, r: { x: cx + spread, y: groundY } };
+    const legs = [-1, 1].map((side, i) => {
+      let k = { x: cx + side * (spread * 0.8 + bend * 0.5), y: y(0.72) };
+      let a = { x: cx + side * spread, y: groundY };
+      const up = Math.max(this.knee[i], i === 1 ? this.tree : 0);
+      if (up > 0.01) {
+        // High knee / tree: thigh swings up toward hip height, the foot tucks under.
+        const kt = i === 1 && this.tree > this.knee[i]
+          ? { x: cx + side * h * 0.13, y: y(0.62) } // knee out to the side, foot on the standing knee
+          : { x: cx + side * h * 0.07, y: y(0.53) };
+        const at = i === 1 && this.tree > this.knee[i] ? { x: cx - h * 0.005, y: y(0.7) } : { x: cx + side * h * 0.08, y: y(0.78) };
+        k = { x: k.x + (kt.x - k.x) * up, y: k.y + (kt.y - k.y) * up };
+        a = { x: a.x + (at.x - a.x) * up, y: a.y + (at.y - a.y) * up };
+      }
+      return { k, a };
+    });
+    const knee = { l: legs[0].k, r: legs[1].k };
+    const ankle = { l: legs[0].a, r: legs[1].a };
 
     // Hand targets.
     const rest: [Vec, Vec] = this.jackOn

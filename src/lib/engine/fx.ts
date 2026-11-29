@@ -1,3 +1,4 @@
+import { font } from "./draw";
 import type { Vec } from "./types";
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; shape: "dot" | "star" }
@@ -44,8 +45,8 @@ export class Fx {
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const f of this.fl) {
       g.globalAlpha = Math.min(1, f.life * 2);
-      g.font = `800 ${f.size}px ui-rounded, system-ui, sans-serif`;
-      g.lineWidth = f.size / 6; g.strokeStyle = "rgba(0,0,0,.45)"; g.strokeText(f.text, f.x, f.y);
+      g.font = font(800, f.size);
+      g.lineJoin = "round"; g.lineWidth = f.size / 5; g.strokeStyle = "rgba(4,6,14,.75)"; g.strokeText(f.text, f.x, f.y);
       g.fillStyle = f.color; g.fillText(f.text, f.x, f.y);
     }
     g.globalAlpha = 1;

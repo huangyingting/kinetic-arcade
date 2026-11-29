@@ -24,7 +24,7 @@ export class Mapper {
   }
 }
 
-const COLORS = ["#f97316", "#3b82f6", "#22c55e", "#e11d48"];
+const COLORS = ["#c6ff3d", "#3df5ff", "#ff3d9a", "#ffb23d"];
 
 interface Track { id: number; pose: RawPose; cx: number; lastSeen: number; torso: number }
 

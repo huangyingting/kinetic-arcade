@@ -9,8 +9,8 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
-  /** "family" plays at home, "class" is a teacher account — the two leaderboards. */
-  accountKind: text("account_kind").notNull().default("family"),
+  /** Body mass for calorie estimates (kg). */
+  weightKg: integer("weight_kg").notNull().default(70),
   createdAt: ts("created_at").notNull(),
   updatedAt: ts("updated_at").notNull(),
 });
@@ -52,7 +52,7 @@ export const verification = sqliteTable("verification", {
 });
 
 // ── App tables ─────────────────────────────────────────────────────────────
-/** One finished round. Never contains camera data or kids' names. */
+/** One finished round. Never contains camera data. */
 export const round = sqliteTable(
   "round",
   {
@@ -64,6 +64,8 @@ export const round = sqliteTable(
     score: integer("score").notNull(),
     stars: integer("stars").notNull(),
     secs: integer("secs").notNull(),
+    /** Estimated active kcal (MET × kg × h), computed server-side. */
+    kcal: integer("kcal").notNull().default(0),
     firstTry: integer("first_try", { mode: "boolean" }).notNull().default(false),
     createdAt: ts("created_at").notNull(),
   },

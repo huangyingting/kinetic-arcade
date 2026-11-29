@@ -1,6 +1,19 @@
-# MotionPark
+# KINETIC: the webcam workout arcade
 
-A reimplementation of the architecture behind [dongdongpark.com](https://dongdongpark.com): webcam motion games for kids, built with Next.js 16, React 19 and TypeScript. All pose detection runs on-device.
+Webcam motion games for adults, built on the architecture reverse-engineered from [dongdongpark.com](https://dongdongpark.com) (a kids' product) with original games and UI. Next.js 16, React 19, TypeScript. All pose detection runs on-device.
+
+## Games
+
+| Game | Goal | Detects | Key stats | MET |
+|---|---|---|---|---|
+| Shadow Boxer | Cardio / timing | fast palm strikes through beat-timed pads; double-fist guard | accuracy, peak speed (m/s), combo, blocks | 7.8 |
+| Reflex Grid | Reaction | palm touch on lit nodes, decoys | avg / best reaction (ms) | 4.0 |
+| Laser Run | Agility | jump, squat, lateral step vs a re-centring baseline | gates cleared, streak, distance | 7.0 |
+| Squat Forge | Strength | squat depth (own standing baseline) and descent tempo | reps, perfect reps, depth %, controlled % | 5.0 |
+| Zen Flow | Mobility | arm targets + leg predicates (stance width, knee angle, foot lift), stillness | poses held, steadiness, longest hold | 2.8 |
+| HIIT Blitz | Conditioning | jacks, squats, alternating high knees, overhead press | reps per station, reps/min | 8.0 |
+
+Calories are `MET × kg × hours`, computed server-side from the account's body weight (guests set it locally).
 
 ## What the original runs (reverse-engineered from its public bundles)
 
@@ -24,17 +37,30 @@ cp .env.example .env.local   # set BETTER_AUTH_SECRET
 npm run db:push        # creates the SQLite schema (local.db)
 npm run dev
 ```
-Use Chrome or Edge, stand 1.5–3 m from the camera, or add `?demo=1` to any `/play/<id>` URL to watch a bot play without a camera.
+Use Chrome, Edge or Safari and stand 1.5–3 m from the camera. Or add `?demo=1` to any `/play/<id>` URL to watch a bot play without a camera.
+
+## Static build (GitHub Pages)
+
+`.github/workflows/pages.yml` publishes a static export on every push to `main`.
+Locally: `NEXT_PUBLIC_BASE_PATH=/<repo> ./scripts/build-pages.sh` writes `./out`.
+
+The static build sets `NEXT_PUBLIC_STATIC=1`. It moves the API routes aside for the
+build and turns off Cache Components/PPR, which can't run in export mode. All six
+games, demo mode, the setup check and local best scores still work. Accounts, live
+leaderboards and the AI coach need the server, so those pages show a notice instead.
 
 ## Layout
 ```
 src/lib/vision/   loader (asset caching, delegate fallback), loop (per-camera-frame detection), landmarks
-src/lib/engine/   rig (tracking, smoothing, body model, jump/squat/jack events), runner, bot, fx, audio
-src/games/        catalog (metadata + star thresholds, server-safe) and 5 game modules
+src/lib/engine/   rig (tracking, smoothing, body model, jump/squat/jack events), moves (latches, high knees,
+                  reach/speed), draw (neon canvas kit), runner (HUD, avatar), bot, fx, audio
+src/games/        catalog (metadata, MET, star thresholds; server-safe) and 6 game modules
+src/components/   HeroDemo (the real engine playing itself on the landing page), GameArt (SVG art), boards
 src/app/api/      auth, rounds, leaderboard (+SSE stream), rankings, me/summary, me/reports (AI)
 ```
 A game module exports `{ backdrop, create(ctx) → { update, draw, ai?, dispose? } }`, the same contract the original uses. `ai()` drives the demo bot.
 
 ## Notes
 - The SSE fan-out uses an in-process EventEmitter. With more than one server instance, swap it for Redis pub/sub.
-- Star thresholds are first guesses. Tune them with real data from `/api/v1/rankings` (the "easiest" and "hardest" lists).
+- Star thresholds were calibrated against the demo bot, which plays near-perfectly. Every bot round reaches 3★ on Standard (Squat Forge and Zen Flow were run on Pro). The thresholds are set for real players scoring well below the bot. Retune them with real data.
+- Leaderboards: global (kcal / minutes / stars / rounds, week or all-time) and per-game best single round, both pushed live over SSE.
