@@ -66,6 +66,10 @@ const game: GameModule = {
         const pose = POSES[idx];
         ctx.players.forEach((p, i) => {
           const s = st[i], b = p.body;
+          // Written every tick so the results card is complete even for a round with no holds.
+          ctx.stat(i, "Poses held", s.poses + (s.held >= 5 ? 1 : 0));
+          ctx.stat(i, "Steadiness", s.stillN ? `${Math.round((s.stillSum / s.stillN) * 100)}%` : "–");
+          ctx.stat(i, "Longest hold", `${s.best.toFixed(1)}s`);
           if (!b || !p.present) { s.match = 0; return; }
           const t = targets(b, pose);
           const err = Math.max(dist(b.elbows[0].pos, t.le), dist(b.hands[0].pos, t.lh), dist(b.elbows[1].pos, t.re), dist(b.hands[1].pos, t.rh)) / b.torso;
@@ -78,9 +82,6 @@ const game: GameModule = {
           ctx.score(i, (5 + 5 * steady) * ctx.dt);
           s.tick += ctx.dt;
           if (s.tick >= 3) { s.tick = 0; ctx.stage.fx.text(steady > 0.8 ? "steady ✦" : "hold…", b.shoulderC.x, b.head.pos.y - b.torso * 0.7, steady > 0.8 ? NEON.lime : NEON.white, 30 * ctx.stage.ui); }
-          ctx.stat(i, "Poses held", s.poses + (s.held >= 5 ? 1 : 0));
-          ctx.stat(i, "Steadiness", `${Math.round((s.stillSum / Math.max(0.01, s.stillN)) * 100)}%`);
-          ctx.stat(i, "Longest hold", `${s.best.toFixed(1)}s`);
         });
       },
 

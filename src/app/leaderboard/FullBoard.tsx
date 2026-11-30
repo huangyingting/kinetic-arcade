@@ -18,15 +18,15 @@ export function FullBoard() {
   };
   const seg = (cur: string, opts: [string, string][], on: (v: string) => void) => (
     <div className="seg">
-      {opts.map(([v, l]) => <button key={v} onClick={() => on(v)} className={`seg-item ${cur === v ? "!bg-white !text-black" : ""}`}>{l}</button>)}
+      {opts.map(([v, l]) => <button key={v} aria-pressed={cur === v} onClick={() => on(v)} className={`seg-item ${cur === v ? "!bg-white !text-black" : ""}`}>{l}</button>)}
     </div>
   );
   return (
     <div className="mt-8">
       <div className="flex gap-2 overflow-x-auto pb-2">
-        <button onClick={() => set({ game: null })} className={`chip shrink-0 !px-4 !py-2 !text-sm ${!game ? "!border-lime !bg-lime !text-black" : "hover:!text-fg"}`}>All games</button>
+        <button aria-pressed={!game} onClick={() => set({ game: null })} className={`chip shrink-0 !px-4 !py-2 !text-sm ${!game ? "!border-lime !bg-lime !text-black" : "hover:!text-fg"}`}>All games</button>
         {GAMES.map((g) => (
-          <button key={g.id} onClick={() => set({ game: g.id, metric: null })} className={`chip shrink-0 !px-4 !py-2 !text-sm ${game === g.id ? "!text-black" : "hover:!text-fg"}`}
+          <button key={g.id} aria-pressed={game === g.id} onClick={() => set({ game: g.id, metric: null })} className={`chip shrink-0 !px-4 !py-2 !text-sm ${game === g.id ? "!text-black" : "hover:!text-fg"}`}
             style={game === g.id ? { background: g.accent[0], borderColor: g.accent[0] } : undefined}>{g.name}</button>
         ))}
       </div>

@@ -82,6 +82,7 @@ export class Player implements PlayerView {
   }
 
   follow(raw: RawPose, map: Mapper, dt: number, now: number) {
+    dt = Math.max(dt, 1e-3); // velocities divide by dt
     const a = this.fresh ? 1 : ease(dt, 30), o = ease(dt, 18);
     for (let i = 0; i < LANDMARK_COUNT; i++) {
       const p = map.toScreen(raw.x[i], raw.y[i]), s = this.sm[i], px = s.x, py = s.y;

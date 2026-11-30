@@ -23,12 +23,12 @@ export function GameGrid({ games }: { games: GameMeta[] }) {
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <div className="seg flex-wrap">
           {GOALS.map((x) => (
-            <button key={x.label} onClick={() => set("focus", x.tag)} className={`seg-item ${tag === x.tag ? "!bg-lime !text-black" : ""}`}>{x.label}</button>
+            <button key={x.label} aria-pressed={tag === x.tag} onClick={() => set("focus", x.tag)} className={`seg-item ${tag === x.tag ? "!bg-lime !text-black" : ""}`}>{x.label}</button>
           ))}
         </div>
         <div className="seg">
           {[[0, "Any intensity"], [1, "Low"], [2, "Medium"], [3, "High"]].map(([v, l]) => (
-            <button key={v} onClick={() => set("intensity", v ? String(v) : null)} className={`seg-item ${intensity === v ? "!bg-white !text-black" : ""}`}>{l}</button>
+            <button key={v} aria-pressed={intensity === v} onClick={() => set("intensity", v ? String(v) : null)} className={`seg-item ${intensity === v ? "!bg-white !text-black" : ""}`}>{l}</button>
           ))}
         </div>
       </div>

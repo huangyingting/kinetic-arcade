@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { AuthButton } from "@/components/AuthButton";
 import { Logo } from "@/components/Logo";
-import { NavLinks } from "@/components/NavLinks";
+import { MobileNav, NavLinks } from "@/components/NavLinks";
+import { STATIC } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -26,12 +27,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <NavLinks />
             <div className="ml-auto"><AuthButton /></div>
           </nav>
+          <MobileNav />
         </header>
         {children}
         <footer className="mt-32 border-t border-line">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-6 px-5 py-10 text-sm text-mute">
             <Logo />
-            <p className="max-w-xl">Pose tracking runs in your browser with MediaPipe Pose Landmarker. Camera video is never uploaded; only round results are saved to your account.</p>
+            <p className="max-w-xl">Pose tracking runs in your browser with MediaPipe Pose Landmarker. Camera video is never uploaded; {STATIC ? "round results stay in this browser." : "only round results are saved to your account."}</p>
             <p className="ml-auto">Calorie figures are MET-based estimates, not medical measurements.</p>
           </div>
         </footer>

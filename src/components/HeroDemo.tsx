@@ -61,7 +61,7 @@ export function HeroDemo() {
       </div>
       <div className="mt-4 flex justify-center gap-2">
         {GAMES.map((x, i) => (
-          <button key={x.id} aria-label={x.name} onClick={() => setK(i)}
+          <button key={x.id} aria-label={`Show ${x.name}`} aria-pressed={i === k % GAMES.length} onClick={() => setK(i)}
             className={`h-1.5 rounded-full transition-all ${i === k % GAMES.length ? "w-8" : "w-3 bg-white/20 hover:bg-white/40"}`}
             style={i === k % GAMES.length ? { background: x.accent[0] } : undefined} />
         ))}

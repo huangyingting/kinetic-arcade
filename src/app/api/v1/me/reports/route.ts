@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { GAMES } from "@/games/catalog";
@@ -16,6 +16,10 @@ export async function POST() {
   const session = await getSession();
   if (!session) return fail(401, "UNAUTHORIZED");
   if (!aiEnabled()) return fail(503, "AI_OFF");
+  // Each review is a paid model call: at most one per user every 10 minutes.
+  const [lastReport] = await db.select({ at: schema.report.createdAt }).from(schema.report)
+    .where(eq(schema.report.userId, session.user.id)).orderBy(desc(schema.report.createdAt)).limit(1);
+  if (lastReport && Date.now() - lastReport.at.getTime() < 10 * 60_000) return fail(429, "REPORT_COOLDOWN");
 
   const since = new Date(Date.now() - 14 * 864e5);
   const rounds = await db.select().from(schema.round)

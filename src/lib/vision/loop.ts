@@ -45,6 +45,8 @@ export class VisionLoop {
 }
 
 export async function openCamera(deviceId?: string): Promise<MediaStream> {
+  // mediaDevices is undefined outside secure contexts (plain http on a LAN IP, for example).
+  if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("Camera API unavailable (needs HTTPS)", "NoMediaDevices");
   return navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {

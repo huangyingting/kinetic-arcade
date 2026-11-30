@@ -23,7 +23,8 @@ const game: GameModule = {
   backdrop: "camera",
   create(ctx0) {
     const T = TUNE[ctx0.diff];
-    const rng = ctx0.rng(29);
+    // Same seed per player so versus rounds light the same sequence.
+    const rngs = ctx0.players.map(() => ctx0.rng(29));
     const grid: Grid[] = ctx0.players.map(() => ({ ax: 0, ay: 0, t: 1, ok: false }));
     const lit: Lit[][] = ctx0.players.map(() => []);
     const wait = ctx0.players.map(() => 0.8);
@@ -41,7 +42,7 @@ const game: GameModule = {
           // The grid follows the player loosely so it stays reachable without jittering.
           const k = gr.ok ? ease(ctx.dt, 2) : 1;
           gr.ax += (b.shoulderC.x - gr.ax) * k; gr.ay += (b.shoulderC.y - gr.ay) * k; gr.t += (b.torso - gr.t) * k; gr.ok = true;
-          const s = st[i], L = lit[i], r = gr.t * 0.3;
+          const s = st[i], L = lit[i], r = gr.t * 0.3, rng = rngs[i];
 
           if (!L.some((l) => !l.done)) {
             wait[i] -= ctx.dt;

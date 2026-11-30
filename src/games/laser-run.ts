@@ -19,7 +19,8 @@ const game: GameModule = {
   create(ctx0) {
     const T = TUNE[ctx0.diff];
     let gates: Gate[] = [];
-    const rng = ctx0.players.map((_, i) => ctx0.rng(47 + i));
+    // Same seed per player: in versus, both lanes get the identical gate sequence.
+    const rng = ctx0.players.map(() => ctx0.rng(47));
     const timers = ctx0.players.map(() => 0.8);
     const lastJump = ctx0.players.map(() => -10);
     const base = ctx0.players.map(() => NaN);

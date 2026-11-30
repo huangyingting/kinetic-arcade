@@ -43,6 +43,11 @@ const game: GameModule = {
       update(ctx) {
         ctx.players.forEach((p, i) => {
           const s = st[i], b0 = p.body;
+          // Written every tick so the results card is complete even with zero reps.
+          ctx.stat(i, "Reps", s.reps);
+          ctx.stat(i, "Perfect reps", s.perfect);
+          ctx.stat(i, "Avg depth", s.reps ? `${Math.round((s.depthSum / s.reps) * 100)}%` : "–");
+          ctx.stat(i, "Controlled", s.reps ? `${Math.round((s.controlled / s.reps) * 100)}%` : "–");
           if (!b0 || !p.present) return;
           // Own standing baseline (the rig's generic one re-adapts during long, slow reps).
           // It follows the shoulders only near the top, and snaps up quickly if the player rises above it.
@@ -70,10 +75,6 @@ const game: GameModule = {
           ctx.score(i, GRADE[grade].pts + bonus, at, `${GRADE[grade].label.split(" ·")[0]} +${GRADE[grade].pts + bonus}`);
           ctx.sfx(grade === "perfect" ? "rep" : "hit");
           if (s.reps % 5 === 0) ctx.say(`${s.reps}`);
-          ctx.stat(i, "Reps", s.reps);
-          ctx.stat(i, "Perfect reps", s.perfect);
-          ctx.stat(i, "Avg depth", `${Math.round((s.depthSum / s.reps) * 100)}%`);
-          ctx.stat(i, "Controlled", `${Math.round((s.controlled / s.reps) * 100)}%`);
         });
       },
 

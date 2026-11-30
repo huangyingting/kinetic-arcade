@@ -46,8 +46,11 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
   const runnerRef = useRef<GameRunner | null>(null);
   const visionRef = useRef<VisionLoop | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // Bumped by every start/teardown; an async start() that finds it changed has been superseded and bails out.
+  const genRef = useRef(0);
 
   const teardown = useCallback(() => {
+    genRef.current++;
     runnerRef.current?.dispose(); runnerRef.current = null;
     visionRef.current?.stop(); visionRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null;
@@ -57,9 +60,13 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
   const signedIn = !!session.data;
   const kg = (session.data?.user.weightKg as number | undefined) ?? s.weightKg;
   const trialOver = !STATIC && !signedIn && !demo && used >= TRIAL_ROUNDS;
+  const locked = !STATIC && !signedIn && used >= TRIAL_ROUNDS; // demo rounds stay free
 
   const finish = useCallback(async (r: RoundResult) => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    // Round over: release the camera and the detector; "Play again" reopens them.
+    visionRef.current?.stop(); visionRef.current = null;
+    streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null;
     const stars = r.scores.map((sc) => starsFor(meta, diff, sc));
     const top = Math.max(...r.scores);
     const prev = progress.get().best[meta.id] ?? 0;
@@ -79,6 +86,8 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
 
   const start = useCallback(async () => {
     teardown();
+    const gen = genRef.current;
+    const stale = () => gen !== genRef.current;
     audio.unlock(); audio.enabled = s.sfx; audio.voice = s.voice;
     setSlow(false); setPhase("ready");
     let vision: VisionLoop | null = null;
@@ -87,19 +96,23 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
       if (!demo) {
         setView({ kind: "loading", step: "Requesting camera" });
         const stream = await openCamera();
+        if (stale()) { stream.getTracks().forEach((t) => t.stop()); return; }
         streamRef.current = stream;
         video.srcObject = stream;
         await video.play();
         setView({ kind: "loading", step: "Loading the motion model" });
         const pose = await getPoseLandmarker(s.poseModel, players);
+        if (stale()) return;
         vision = new VisionLoop(video, pose);
         vision.start();
         visionRef.current = vision;
       }
       setView({ kind: "loading", step: "Loading game" });
       const mod = (await LOADERS[meta.id]()).default;
+      if (stale()) return;
       setView({ kind: "playing" });
       await new Promise((r) => requestAnimationFrame(r)); // let the canvas mount and size
+      if (stale()) return;
       const runner = new GameRunner({
         canvas: canvasRef.current!, video: demo ? null : video, vision, meta, module: mod, diff, players, demo,
         showSkeleton: s.skeleton, seed: Math.floor(Math.random() * 1e9), onPhase: setPhase, onFinish: finish,
@@ -107,9 +120,11 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
       runnerRef.current = runner;
       runner.start();
     } catch (e) {
+      if (stale()) return;
       teardown();
       const err = e as DOMException & { status?: number };
-      if (err.name === "NotAllowedError") setView({ kind: "error", title: "Camera access blocked", detail: "Allow the camera from the address bar, then try again. Video is processed on this device and never uploaded." });
+      if (err.name === "NoMediaDevices") setView({ kind: "error", title: "Camera unavailable here", detail: "Browsers only allow the camera on HTTPS pages (or localhost). Open the secure address, or watch the demo instead." });
+      else if (err.name === "NotAllowedError") setView({ kind: "error", title: "Camera access blocked", detail: "Allow the camera from the address bar, then try again. Video is processed on this device and never uploaded." });
       else if (err.name === "NotFoundError" || err.name === "OverconstrainedError") setView({ kind: "error", title: "No camera found", detail: "Connect a webcam, or watch the demo instead." });
       else if (err.status === 404) setView({ kind: "error", title: "Motion model missing", detail: "The model files aren't on the server. Run `npm run setup` in the project folder, then reload." });
       else setView({ kind: "error", title: "Couldn't start", detail: `Try the latest Chrome, Edge or Safari. (${err.message ?? String(e)})` });
@@ -123,7 +138,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
     return () => clearTimeout(t);
   }, [view.kind, demo, s.poseModel]);
 
-  const quit = () => { teardown(); if (document.fullscreenElement) void document.exitFullscreen(); setView({ kind: "setup" }); };
+  const quit = () => { teardown(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); setView({ kind: "setup" }); };
   const fullscreen = () => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen().catch(() => {}); };
   const pct = dl && dl.total ? Math.round((dl.loaded / dl.total) * 100) : null;
   const active = view.kind === "playing" || view.kind === "results";
@@ -131,7 +146,8 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
 
   return (
     <div className="relative">
-      <video ref={videoRef} className="hidden" playsInline muted />
+      {/* Visually hidden, not display:none: some browsers stop decoding frames for undisplayed video. */}
+      <video ref={videoRef} className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0" playsInline muted aria-hidden />
 
       {/* Stage: always mounted so the runner can size the canvas; hidden until active. */}
       <div ref={stageRef} className={`relative mx-auto aspect-video w-full max-w-[min(100%,calc((100dvh-6rem)*16/9))] overflow-hidden rounded-3xl border border-line bg-black [&:fullscreen]:max-w-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0 ${active ? "" : "hidden"}`}>
@@ -154,7 +170,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
         {phase === "ready" && view.kind === "playing" && !demo && (
           <p className="absolute bottom-5 w-full text-center text-sm text-fg/70">Waiting for {players > 1 ? "both players" : "you"} to step into frame…</p>
         )}
-        {view.kind === "results" && <Results meta={meta} view={view} diff={diff} demo={demo} signedIn={signedIn} used={used} kg={kg} next={next} onAgain={start} onSetup={quit} />}
+        {view.kind === "results" && <Results meta={meta} view={view} diff={diff} demo={demo} signedIn={signedIn} used={used} locked={locked && !demo} kg={kg} next={next} onAgain={start} onSetup={quit} />}
       </div>
 
       {!active && (
@@ -183,7 +199,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
                 <h2 className="eyebrow">Difficulty</h2>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {DIFFS.map((x) => (
-                    <button key={x.d} onClick={() => setDiff(x.d)}
+                    <button key={x.d} aria-pressed={diff === x.d} onClick={() => setDiff(x.d)}
                       className={`rounded-2xl border p-3 text-left transition ${diff === x.d ? "border-lime bg-lime/10" : "border-line hover:border-white/20"}`}>
                       <p className="font-display font-bold">{x.label}</p><p className="mt-0.5 text-xs text-mute">{x.hint}</p>
                     </button>
@@ -193,7 +209,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
                   <>
                     <h2 className="eyebrow mt-6">Players</h2>
                     <div className="seg mt-3">
-                      {[1, 2].map((n) => <button key={n} onClick={() => setPlayers(n)} className={`seg-item ${players === n ? "!bg-white !text-black" : ""}`}>{n === 1 ? "Solo" : "2P head-to-head"}</button>)}
+                      {[1, 2].map((n) => <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)} className={`seg-item ${players === n ? "!bg-white !text-black" : ""}`}>{n === 1 ? "Solo" : "2P head-to-head"}</button>)}
                     </div>
                   </>
                 )}
@@ -245,6 +261,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
                     </div>
                   )}
                   <p className="mt-3 text-xs text-mute">The model is cached after the first download.</p>
+                  <button className="btn-ghost mt-5 !py-2" onClick={quit}>Cancel</button>
                 </div>
               </div>
             )}
@@ -274,8 +291,8 @@ function Toggle({ on, set }: { on: boolean; set: (v: boolean) => void }) {
   );
 }
 
-function Results({ meta, view, diff, demo, signedIn, used, kg, next, onAgain, onSetup }: {
-  meta: GameMeta; view: Extract<View, { kind: "results" }>; diff: Diff; demo: boolean; signedIn: boolean; used: number; kg: number;
+function Results({ meta, view, diff, demo, signedIn, used, locked, kg, next, onAgain, onSetup }: {
+  meta: GameMeta; view: Extract<View, { kind: "results" }>; diff: Diff; demo: boolean; signedIn: boolean; used: number; locked: boolean; kg: number;
   next: GameMeta; onAgain: () => void; onSetup: () => void;
 }) {
   const r = view.result, duo = r.scores.length > 1;
@@ -324,7 +341,7 @@ function Results({ meta, view, diff, demo, signedIn, used, kg, next, onAgain, on
           {view.saved === "no" && !demo && !signedIn && !STATIC && <>Guest mode: {Math.max(0, TRIAL_ROUNDS - used)} free round(s) left. <Link href="/login?mode=up" className="text-lime underline">Sign up</Link> to save progress.</>}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <button className="btn-primary !px-7" onClick={onAgain} disabled={!signedIn && !demo && used >= TRIAL_ROUNDS}>Play again</button>
+          <button className="btn-primary !px-7" onClick={onAgain} disabled={locked}>Play again</button>
           <Link className="btn-ghost" href={`/play/${next.id}`}>Next: {next.name} →</Link>
           <button className="btn-ghost" onClick={onSetup}>Settings</button>
         </div>

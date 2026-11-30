@@ -29,9 +29,10 @@ const game: GameModule = {
     let pads: Pad[] = [];
     let strikes: Strike[] = [];
     let beat = 0, beatPos = 0, flash = 0;
-    const rng = ctx0.rng(13);
+    // One stream per player with the same seed: in versus, both get the same pads and strikes.
+    const rngs = ctx0.players.map(() => ctx0.rng(13));
     const prev: (Vec | null)[][] = ctx0.players.map(() => [null, null]);
-    const st = ctx0.players.map(() => ({ thrown: 0, hit: 0, perfect: 0, combo: 0, best: 0, peak: 0, blocks: 0, hurt: 0, nextGuard: 6 + rng() * 4, lastSpot: -1 }));
+    const st = ctx0.players.map((_, i) => ({ thrown: 0, hit: 0, perfect: 0, combo: 0, best: 0, peak: 0, blocks: 0, hurt: 0, nextGuard: 6 + rngs[i]() * 4, lastSpot: -1 }));
     const bpm = (heat: number) => T.bpm * (1 + 0.14 * heat);
     const lead = (heat: number) => (2 * 60) / bpm(heat);
     const mult = (combo: number) => Math.min(3, 1 + Math.floor(combo / 8) * 0.5);
@@ -39,7 +40,7 @@ const game: GameModule = {
     const spawn = (ctx: GameCtx, i: number) => {
       const b = ctx.players[i].body;
       if (!b) return;
-      const s = st[i];
+      const s = st[i], rng = rngs[i];
       let k = Math.floor(rng() * SPOTS.length);
       if (k === s.lastSpot) k = (k + 1 + Math.floor(rng() * (SPOTS.length - 1))) % SPOTS.length;
       s.lastSpot = k;
@@ -70,7 +71,7 @@ const game: GameModule = {
         if (T.guard) ctx.players.forEach((p, i) => {
           const s = st[i];
           if (ctx.clock > s.nextGuard && p.present) {
-            s.nextGuard = ctx.clock + T.guard * (0.8 + rng() * 0.5);
+            s.nextGuard = ctx.clock + T.guard * (0.8 + rngs[i]() * 0.5);
             strikes.push({ owner: i, at: ctx.clock + 1.3, warned: ctx.clock, done: false });
             ctx.sfx("laser");
           }

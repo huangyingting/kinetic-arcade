@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { getGame, kcalFor, starsFor } from "@/games/catalog";
+import { getGame, kcalFor, maxScore, starsFor } from "@/games/catalog";
 import { boardBus, type RoundEvent } from "@/lib/server/boards";
 import { fail } from "@/lib/server/http";
 
@@ -25,6 +25,12 @@ export async function POST(req: Request) {
   const meta = getGame(b.gameId);
   if (!meta) return fail(404, "GAME_NOT_FOUND");
   if (b.secs > meta.duration + 5) return fail(400, "INVALID_DURATION");
+  if (b.score > maxScore(meta)) return fail(400, "INVALID_SCORE");
+
+  // Rounds can't overlap: the previous one must have ended before this one started.
+  const [last] = await db.select({ at: schema.round.createdAt }).from(schema.round)
+    .where(eq(schema.round.userId, session.user.id)).orderBy(desc(schema.round.createdAt)).limit(1);
+  if (last && Date.now() - last.at.getTime() < b.secs * 900) return fail(429, "TOO_FAST");
 
   const prior = await db.select({ id: schema.round.id }).from(schema.round)
     .where(and(eq(schema.round.userId, session.user.id), eq(schema.round.gameId, b.gameId))).limit(1);

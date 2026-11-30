@@ -22,7 +22,8 @@ export function DeviceCheck() {
   const [items, setItems] = useState<Record<Key, Item>>(() => Object.fromEntries(KEYS.map((k) => [k, { status: "wait", text: "" }])) as Record<Key, Item>);
   const [running, setRunning] = useState(false);
   const set = (k: Key, v: Item) => setItems((s) => ({ ...s, [k]: v }));
-  useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; streamRef.current?.getTracks().forEach((t) => t.stop()); }; }, []);
 
   async function run() {
     setRunning(true);
@@ -32,11 +33,14 @@ export function DeviceCheck() {
     set("camera", { status: "run", text: "Asking for permission…" });
     try {
       streamRef.current?.getTracks().forEach((t) => t.stop());
-      const s = await openCamera(); streamRef.current = s; v.srcObject = s; await v.play();
+      const s = await openCamera();
+      if (!alive.current) return s.getTracks().forEach((t) => t.stop()); // left the page during the prompt
+      streamRef.current = s; v.srcObject = s; await v.play();
       const st = s.getVideoTracks()[0].getSettings();
       set("camera", { status: "ok", text: `${st.width}×${st.height} @ ${Math.round(st.frameRate ?? 30)} fps` });
     } catch (e) {
-      set("camera", { status: "fail", text: (e as Error).name === "NotAllowedError" ? "Camera permission was denied." : "No camera found." });
+      const name = (e as Error).name;
+      set("camera", { status: "fail", text: name === "NotAllowedError" ? "Camera permission was denied." : name === "NoMediaDevices" ? "The camera needs a secure (HTTPS) page." : "No camera found." });
       return setRunning(false);
     }
     // 2. Light: mean luma of a downscaled frame
@@ -58,9 +62,10 @@ export function DeviceCheck() {
     for (const m of order) {
       set("speed", { status: "run", text: `Testing the ${m} model…` });
       try { lm = await getPoseLandmarker(m, 1); } catch { continue; }
+      if (!alive.current) return;
       for (let i = 0; i < 5; i++) lm.detectForVideo(v, ts()); // warm-up
       const t0 = performance.now(); let n = 0;
-      while (performance.now() - t0 < 1500) { lm.detectForVideo(v, ts()); n++; await new Promise((r) => requestAnimationFrame(r)); }
+      while (alive.current && performance.now() - t0 < 1500) { lm.detectForVideo(v, ts()); n++; await new Promise((r) => requestAnimationFrame(r)); }
       lastFps = n / ((performance.now() - t0) / 1000);
       chosen = m;
       if (lastFps >= target) break;
@@ -70,10 +75,11 @@ export function DeviceCheck() {
 
     // 4. Framing: watch for up to 10 s until head and both ankles are clearly visible.
     lm = await getPoseLandmarker(chosen, 1);
+    if (!alive.current) return;
     set("framing", { status: "run", text: "Step back until your whole body is in view…" });
     const t1 = performance.now();
     let ok = false, upper = false;
-    while (performance.now() - t1 < 10_000) {
+    while (alive.current && performance.now() - t1 < 10_000) {
       const r = lm.detectForVideo(v, ts());
       const p = r.landmarks[0];
       if (p) {

@@ -111,9 +111,12 @@ export class GameRunner {
     this.last = performance.now();
     const tick = (now: number) => {
       this.raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      // rAF timestamps can precede the performance.now() we seeded with, so clamp at 0 too.
+      const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
       this.last = now;
-      if (!this.paused) this.frame(dt, now);
+      if (!this.paused && dt > 0) this.frame(dt, now);
+      // Once the round is over, let effects settle, then stop drawing (the results card covers the stage).
+      if (this.phase === "done" && now - this.phaseAt > 1200) cancelAnimationFrame(this.raf);
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -123,6 +126,7 @@ export class GameRunner {
     this.ro.disconnect();
     document.removeEventListener("visibilitychange", this.onVis);
     this.game.dispose?.();
+    if (!this.o.muted && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   }
 
   private setPhase(p: Phase, info?: { missing?: string[] }) {

@@ -23,7 +23,7 @@ const STEPS = [
 export default function Home() {
   const totalKcal = GAMES.reduce((a, g) => a + kcalFor(g, g.duration), 0);
   return (
-    <main>
+    <main className="overflow-x-clip">{/* the hero demo's glow bleeds past the viewport on phones */}
       {/* Hero */}
       <section className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-14 lg:grid-cols-[1fr_1.15fr] lg:pt-24">
         <div className="animate-rise">

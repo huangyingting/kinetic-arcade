@@ -122,6 +122,8 @@ export async function getPoseLandmarker(model: PoseModel, numPoses: number): Pro
 
 /** Warm the model during idle time (e.g. while the user browses the game page). */
 export function preloadPose(model: PoseModel) {
+  // Respect Data Saver: the model is several MB, fetch it only when the player presses Start.
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   const run = () => void getPoseLandmarker(model, 1).catch(() => {});
   if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 3000 });
   else setTimeout(run, 1500);

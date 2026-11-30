@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
         if ((q.game && e.gameId !== q.game) || pending) return;
         pending = setTimeout(() => { pending = null; void send().catch(() => {}); }, 300); // coalesce bursts
       };
-      const ping = setInterval(() => ctrl.enqueue(enc.encode(`: ping\n\n`)), 25_000);
+      const ping = setInterval(() => { try { ctrl.enqueue(enc.encode(`: ping\n\n`)); } catch { cleanup(); } }, 25_000);
       boardBus.on("round", onRound);
       cleanup = () => { boardBus.off("round", onRound); clearInterval(ping); if (pending) clearTimeout(pending); };
       req.signal.addEventListener("abort", () => { cleanup(); try { ctrl.close(); } catch {} });

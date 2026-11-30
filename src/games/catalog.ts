@@ -116,10 +116,16 @@ export function starsFor(meta: GameMeta, diff: Diff, score: number): number {
   return score >= t[2] ? 3 : score >= t[1] ? 2 : score >= t[0] ? 1 : 0;
 }
 
+export const WEIGHT_MIN = 30, WEIGHT_MAX = 250;
+export const clampWeight = (kg: number) => (Number.isFinite(kg) ? Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, Math.round(kg))) : 70);
+
 /** Active kcal = MET × body mass (kg) × hours. */
 export function kcalFor(meta: GameMeta, secs: number, kg = 70) {
-  return Math.round(meta.met * kg * (secs / 3600));
+  return Math.round(meta.met * clampWeight(kg) * (secs / 3600));
 }
+
+/** Upper bound for a believable score (3× the hardest 3-star line); anything above is rejected. */
+export const maxScore = (meta: GameMeta) => meta.stars.hard[2] * 3;
 
 export const TAG_LABEL: Record<Tag, string> = {
   cardio: "Cardio", strength: "Strength", reflex: "Reflex", agility: "Agility", mobility: "Mobility", versus: "2-player",

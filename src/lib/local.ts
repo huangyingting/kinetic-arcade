@@ -17,10 +17,15 @@ function store<T>(key: string, initial: T) {
     set(patch: Partial<T> | ((v: T) => T)) {
       const next = typeof patch === "function" ? patch(read()) : { ...read(), ...patch };
       cache = next;
-      localStorage.setItem(key, JSON.stringify(next));
+      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode / quota: keep in memory */ }
       listeners.forEach((l) => l());
     },
-    subscribe(l: () => void) { listeners.add(l); return () => void listeners.delete(l); },
+    subscribe(l: () => void) {
+      // Another tab wrote this key: drop the cache so the next read picks it up.
+      const onStorage = (e: StorageEvent) => { if (e.key === key) { cache = undefined; l(); } };
+      listeners.add(l); window.addEventListener("storage", onStorage);
+      return () => { listeners.delete(l); window.removeEventListener("storage", onStorage); };
+    },
     initial,
   };
 }

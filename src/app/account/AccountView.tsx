@@ -17,6 +17,7 @@ interface Summary {
 const REPORT_ERRORS: Record<string, string> = {
   AI_OFF: "The AI coach isn't configured on this server (set DEEPSEEK_API_KEY).",
   REPORT_TOO_FEW: "Play at least 3 rounds in the last two weeks first.",
+  REPORT_COOLDOWN: "You just got a review. Try again in a few minutes.",
   REPORT_FAILED: "The coach couldn't write a review right now. Try again in a moment.",
 };
 
@@ -28,7 +29,7 @@ export function AccountView() {
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (session) fetch("/api/v1/me/summary").then((r) => r.json()).then(setData);
+    if (session) fetch(`/api/v1/me/summary?tz=${new Date().getTimezoneOffset()}`).then((r) => r.json()).then(setData);
   }, [session]);
 
   if (isPending) return <div className="card h-96 animate-pulse" />;
@@ -173,7 +174,7 @@ function ActivityChart({ days }: { days: Day[] | null }) {
           <p className="text-sm text-mute">Per day, all games</p>
         </div>
         <div className="seg">
-          {(["kcal", "minutes"] as const).map((m) => <button key={m} onClick={() => setMetric(m)} className={`seg-item ${metric === m ? "!bg-white !text-black" : ""}`}>{m === "kcal" ? "Calories" : "Minutes"}</button>)}
+          {(["kcal", "minutes"] as const).map((m) => <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)} className={`seg-item ${metric === m ? "!bg-white !text-black" : ""}`}>{m === "kcal" ? "Calories" : "Minutes"}</button>)}
         </div>
       </div>
       {!days ? <div className="mt-6 h-[220px] animate-pulse rounded-xl bg-white/5" /> : (
@@ -227,9 +228,10 @@ function WeightCard({ initial, onSaved }: { initial: number; onSaved: (w: number
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   async function save() {
     setState("saving");
-    const res = await authClient.updateUser({ weightKg: w });
+    const kg = Math.round(w);
+    const res = await authClient.updateUser({ weightKg: kg });
     setState(res.error ? "error" : "saved");
-    if (!res.error) onSaved(w);
+    if (!res.error) { setW(kg); onSaved(kg); }
   }
   return (
     <section className="card flex flex-col">

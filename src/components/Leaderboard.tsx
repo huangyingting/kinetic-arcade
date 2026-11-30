@@ -45,7 +45,7 @@ export function BoardTable({ rows, unit, me }: { rows: Row[] | null; unit: strin
   return (
     <ol className="space-y-1.5">
       {rows.map((r, i) => (
-        <li key={r.userId} className={`relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 ${r.userId === me ? "ring-1 ring-lime/60" : ""}`}>
+        <li key={r.userId} className={`relative isolate flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 ${r.userId === me ? "ring-1 ring-lime/60" : ""}`}>
           <span className="absolute inset-y-0 left-0 -z-10 bg-white/[.04]" style={{ width: `${(r.value / top) * 100}%` }} />
           <span className={`w-6 text-center font-display font-bold ${i === 0 ? "text-lime" : i < 3 ? "text-fg" : "text-mute"}`}>{i + 1}</span>
           <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-violet/60 to-cyan/40 text-xs font-bold">{r.name.slice(0, 1).toUpperCase()}</span>

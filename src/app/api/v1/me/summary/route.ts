@@ -5,17 +5,22 @@ import { getSession } from "@/lib/auth";
 import { fail } from "@/lib/server/http";
 
 const DAY = 864e5;
-const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Dashboard data: recent rounds, a 14-day activity series, streak, personal bests and AI reports. */
-export async function GET() {
+/**
+ * Dashboard data: recent rounds, a 14-day activity series, streak, personal bests and AI reports.
+ * `?tz=` is the browser's getTimezoneOffset() so "today" and day buckets follow the player's local day.
+ */
+export async function GET(req: Request) {
+  const tz = Math.max(-840, Math.min(840, Number(new URL(req.url).searchParams.get("tz")) || 0)) * 60_000;
+  const dayKey = (d: Date) => new Date(d.getTime() - tz).toISOString().slice(0, 10);
   const session = await getSession();
   if (!session) return fail(401, "UNAUTHORIZED");
   const uid = session.user.id;
   const all = await db.select().from(schema.round).where(eq(schema.round.userId, uid)).orderBy(desc(schema.round.createdAt)).limit(1000);
   const reports = await db.select().from(schema.report).where(eq(schema.report.userId, uid)).orderBy(desc(schema.report.createdAt)).limit(5);
 
-  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  // Local midnight expressed as a UTC instant.
+  const today = new Date(Date.now() - tz); today.setUTCHours(0, 0, 0, 0); today.setTime(today.getTime() + tz);
   const days = Array.from({ length: 14 }, (_, i) => ({ date: dayKey(new Date(today.getTime() - (13 - i) * DAY)), minutes: 0, kcal: 0, rounds: 0 }));
   const byDay = new Map(days.map((d) => [d.date, d]));
   const active = new Set<string>();
