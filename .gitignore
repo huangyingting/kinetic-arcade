@@ -41,6 +41,7 @@ yarn-error.log*
 next-env.d.ts
 /public/models
 /public/mediapipe
+/public/ort
 *.db
 *.db-*
 !.env.example

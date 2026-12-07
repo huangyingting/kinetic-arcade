@@ -10,7 +10,7 @@ import { fail } from "@/lib/server/http";
 const Body = z.object({
   gameId: z.string().max(40),
   diff: z.enum(["easy", "medium", "hard"]),
-  players: z.number().int().min(1).max(2),
+  players: z.number().int().min(1).max(4),
   score: z.number().int().min(0).max(100_000),
   secs: z.number().int().min(1).max(600),
 });

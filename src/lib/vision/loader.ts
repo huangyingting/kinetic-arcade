@@ -29,7 +29,7 @@ export const progressStore = {
   get: () => snapshot,
 };
 
-async function fetchAsset(path: string): Promise<Uint8Array> {
+export async function fetchAsset(path: string): Promise<Uint8Array> {
   const cache = "caches" in globalThis ? await caches.open(CACHE).catch(() => null) : null;
   const hit = await cache?.match(path);
   if (hit) return new Uint8Array(await hit.arrayBuffer());

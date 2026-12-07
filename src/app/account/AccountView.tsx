@@ -15,7 +15,7 @@ interface Summary {
 }
 
 const REPORT_ERRORS: Record<string, string> = {
-  AI_OFF: "The AI coach isn't configured on this server (set DEEPSEEK_API_KEY).",
+  AI_OFF: "The AI coach isn't configured on this server (set AI_API_KEY, or AI_BASE_URL for a local model).",
   REPORT_TOO_FEW: "Play at least 3 rounds in the last two weeks first.",
   REPORT_COOLDOWN: "You just got a review. Try again in a few minutes.",
   REPORT_FAILED: "The coach couldn't write a review right now. Try again in a moment.",

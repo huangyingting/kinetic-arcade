@@ -190,9 +190,12 @@ export class GameRunner {
     } else {
       studio(g, W, H, this.o.meta.accent[0] + "40", this.phase === "play" ? this.t : 0);
     }
-    if (this.rig.players.length > 1) {
+    const players = this.rig.players;
+    if (players.length > 1) {
       g.save(); g.strokeStyle = "rgba(255,255,255,.35)"; g.setLineDash([10, 14]); g.lineWidth = 2;
-      g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.restore();
+      g.beginPath();
+      for (const p of players.slice(1)) { g.moveTo(p.zone.x0, 0); g.lineTo(p.zone.x0, H); }
+      g.stroke(); g.restore();
     }
   }
 
@@ -243,16 +246,19 @@ export class GameRunner {
       glow(g, meta.accent[0], 12 * ui); g.fillStyle = left <= 5 ? NEON.red : meta.accent[0]; g.fillRect(0, 0, W * (1 - left / meta.duration), 6 * ui); g.restore();
       glass(g, W / 2 - 70 * ui, 22 * ui, 140 * ui, 56 * ui);
       cue(g, `${Math.ceil(left)}s`, W / 2, 50 * ui, 34 * ui, left <= 5 ? NEON.red : NEON.white);
+      // 3–4 lanes put the middle score cards under the centre of the screen, where games draw
+      // their own strip (HIIT stations): use compact cards below it.
+      const k = n > 2 ? 0.75 : 1, bw = 220 * ui * k, bh = 78 * ui * k;
       this.rig.players.forEach((p) => {
         const label = n > 1 ? p.name : "SCORE";
-        const x = n > 1 ? (p.zone.x0 + p.zone.x1) / 2 - 110 * ui : 24 * ui, y = n > 1 ? 92 * ui : 22 * ui;
-        glass(g, x, y, 220 * ui, 78 * ui);
+        const x = n > 1 ? (p.zone.x0 + p.zone.x1) / 2 - bw / 2 : 24 * ui, y = n > 2 ? 136 * ui : n > 1 ? 92 * ui : 22 * ui;
+        glass(g, x, y, bw, bh);
         g.save(); g.textAlign = "left"; g.textBaseline = "alphabetic";
-        g.font = font(700, 15 * ui); g.fillStyle = p.color; g.fillText(label, x + 18 * ui, y + 26 * ui);
+        g.font = font(700, 15 * ui * k); g.fillStyle = p.color; g.fillText(label, x + 18 * ui * k, y + 26 * ui * k);
         const sc = String(Math.round(p.score));
-        g.font = font(800, 40 * ui); g.fillStyle = NEON.white; g.fillText(sc, x + 18 * ui, y + 64 * ui);
+        g.font = font(800, 40 * ui * k); g.fillStyle = NEON.white; g.fillText(sc, x + 18 * ui * k, y + 64 * ui * k);
         const sw = g.measureText(sc).width;
-        g.font = font(600, 16 * ui); g.fillStyle = "rgba(255,255,255,.5)"; g.fillText(meta.unit, x + 26 * ui + sw, y + 64 * ui);
+        g.font = font(600, 16 * ui * k); g.fillStyle = "rgba(255,255,255,.5)"; g.fillText(meta.unit, x + 26 * ui * k + sw, y + 64 * ui * k);
         g.restore();
       });
     }
@@ -273,7 +279,8 @@ export class GameRunner {
           g.beginPath(); g.moveTo(px, py + dy * c); g.lineTo(px, py); g.lineTo(px + dx * c, py); g.stroke();
         }
         g.restore();
-        cue(g, ok ? "LOCKED ON · hold still" : meta.framing === "full" ? "Step back · head to toe in frame" : "Step in · waist up in frame", cx, H * 0.5, 34 * ui, ok ? NEON.lime : NEON.white);
+        const msg = ok ? (n > 2 ? "LOCKED ON" : "LOCKED ON · hold still") : n > 2 ? `${p.name} · step in` : meta.framing === "full" ? "Step back · head to toe in frame" : "Step in · waist up in frame";
+        cue(g, msg, cx, H * 0.5, (n > 2 ? 28 : 34) * ui, ok ? NEON.lime : NEON.white);
       }
     }
   }

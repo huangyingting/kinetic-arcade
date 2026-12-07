@@ -11,7 +11,8 @@ import { STATIC } from "@/lib/site";
 import { GameRunner, type Phase, type RoundResult } from "@/lib/engine/runner";
 import { TRIAL_ROUNDS, progress, settings, trial, useStore } from "@/lib/local";
 import { currentDelegate, getPoseLandmarker, progressStore } from "@/lib/vision/loader";
-import { VisionLoop, openCamera } from "@/lib/vision/loop";
+import { VisionLoop, mediapipeDetect, openCamera } from "@/lib/vision/loop";
+import { getMoveNet } from "@/lib/vision/movenet";
 
 type View =
   | { kind: "setup" }
@@ -19,6 +20,9 @@ type View =
   | { kind: "error"; title: string; detail: string }
   | { kind: "playing" }
   | { kind: "results"; result: RoundResult; stars: number[]; kcal: number; prev: number; saved: "no" | "saving" | "yes" | "error" };
+
+/** Rounds with more players than this use the single-pass multi-person tracker (MoveNet). */
+const MEDIAPIPE_MAX_PLAYERS = 2;
 
 const DIFFS: { d: Diff; label: string; hint: string }[] = [
   { d: "easy", label: "Warm-up", hint: "Slower, more forgiving" },
@@ -38,6 +42,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
   const [view, setView] = useState<View>({ kind: "setup" });
   const [phase, setPhase] = useState<Phase>("ready");
   const [slow, setSlow] = useState(false);
+  const [tracker, setTracker] = useState("");
   const dl = useSyncExternalStore(progressStore.subscribe, progressStore.get, () => null);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -100,10 +105,19 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
         streamRef.current = stream;
         video.srcObject = stream;
         await video.play();
-        setView({ kind: "loading", step: "Loading the motion model" });
-        const pose = await getPoseLandmarker(s.poseModel, players);
-        if (stale()) return;
-        vision = new VisionLoop(video, pose);
+        if (players > MEDIAPIPE_MAX_PLAYERS) {
+          setView({ kind: "loading", step: "Loading the multi-player tracker" });
+          const mn = await getMoveNet();
+          if (stale()) return;
+          vision = new VisionLoop(video, (v) => mn.detect(v, players));
+          setTracker(`${mn.backend} · MoveNet`);
+        } else {
+          setView({ kind: "loading", step: "Loading the motion model" });
+          const pose = await getPoseLandmarker(s.poseModel, players);
+          if (stale()) return;
+          vision = new VisionLoop(video, mediapipeDetect(pose));
+          setTracker(`${currentDelegate() ?? "…"} · ${s.poseModel}`);
+        }
         vision.start();
         visionRef.current = vision;
       }
@@ -133,10 +147,10 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
 
   // Slow-device hint: suggest the lite model when tracking can't keep up.
   useEffect(() => {
-    if (view.kind !== "playing" || demo || s.poseModel === "lite") return;
+    if (view.kind !== "playing" || demo || s.poseModel === "lite" || players > MEDIAPIPE_MAX_PLAYERS) return;
     const t = setTimeout(() => { const f = visionRef.current?.fps ?? 30; if (f > 0 && f < 12) setSlow(true); }, 4000);
     return () => clearTimeout(t);
-  }, [view.kind, demo, s.poseModel]);
+  }, [view.kind, demo, s.poseModel, players]);
 
   const quit = () => { teardown(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); setView({ kind: "setup" }); };
   const fullscreen = () => { const el = stageRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen().catch(() => {}); };
@@ -154,7 +168,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
         <canvas ref={canvasRef} className="h-full w-full" />
         {view.kind === "playing" && (
           <div className="absolute right-4 top-4 flex gap-2">
-            {!demo && <span className="chip !bg-black/60 !text-fg">{currentDelegate() ?? "…"} · {s.poseModel}</span>}
+            {!demo && <span className="chip !bg-black/60 !text-fg">{tracker}</span>}
             {demo && <span className="chip !border-lime/50 !bg-black/60 !text-lime">DEMO</span>}
             <button className="chip !bg-black/60 !text-fg hover:!bg-white/20" onClick={fullscreen}>⛶ Fullscreen</button>
             <button className="chip !bg-black/60 !text-fg hover:!bg-white/20" onClick={quit}>✕ End</button>
@@ -168,7 +182,7 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
           </div>
         )}
         {phase === "ready" && view.kind === "playing" && !demo && (
-          <p className="absolute bottom-5 w-full text-center text-sm text-fg/70">Waiting for {players > 1 ? "both players" : "you"} to step into frame…</p>
+          <p className="absolute bottom-5 w-full text-center text-sm text-fg/70">Waiting for {players === 1 ? "you" : players === 2 ? "both players" : `all ${players} players`} to step into frame…</p>
         )}
         {view.kind === "results" && <Results meta={meta} view={view} diff={diff} demo={demo} signedIn={signedIn} used={used} locked={locked && !demo} kg={kg} next={next} onAgain={start} onSetup={quit} />}
       </div>
@@ -209,8 +223,13 @@ export function PlayClient({ meta }: { meta: GameMeta }) {
                   <>
                     <h2 className="eyebrow mt-6">Players</h2>
                     <div className="seg mt-3">
-                      {[1, 2].map((n) => <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)} className={`seg-item ${players === n ? "!bg-white !text-black" : ""}`}>{n === 1 ? "Solo" : "2P head-to-head"}</button>)}
+                      {[1, 2, 3, 4].map((n) => <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)} className={`seg-item ${players === n ? "!bg-white !text-black" : ""}`}>{n === 1 ? "Solo" : `${n}P`}</button>)}
                     </div>
+                    {players > MEDIAPIPE_MAX_PLAYERS && (
+                      <p className="mt-2 text-xs text-mute">
+                        {players} players use the multi-person tracker (MoveNet, about 26 MB to download the first time). Stand side by side, one per lane, about 3 m back.
+                      </p>
+                    )}
                   </>
                 )}
                 <label className="mt-6 flex cursor-pointer items-center justify-between rounded-2xl border border-line p-4">
@@ -295,8 +314,9 @@ function Results({ meta, view, diff, demo, signedIn, used, locked, kg, next, onA
   meta: GameMeta; view: Extract<View, { kind: "results" }>; diff: Diff; demo: boolean; signedIn: boolean; used: number; locked: boolean; kg: number;
   next: GameMeta; onAgain: () => void; onSetup: () => void;
 }) {
-  const r = view.result, duo = r.scores.length > 1;
-  const winner = duo ? (r.scores[0] === r.scores[1] ? -1 : r.scores[0] > r.scores[1] ? 0 : 1) : 0;
+  const r = view.result, duo = r.scores.length > 1, top = Math.max(...r.scores);
+  // -1 = tie for first place.
+  const winner = !duo ? 0 : r.scores.filter((x) => x === top).length > 1 ? -1 : r.scores.indexOf(top);
   const pb = !demo && Math.max(...r.scores) > view.prev && view.prev !== Infinity;
   return (
     <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-bg/80 p-4 backdrop-blur-md">
@@ -306,9 +326,9 @@ function Results({ meta, view, diff, demo, signedIn, used, locked, kg, next, onA
           {pb && <span className="chip !border-lime !bg-lime !font-bold !text-black">NEW PERSONAL BEST</span>}
           {demo && <span className="chip">Demo round</span>}
         </div>
-        <h2 className="mt-2 font-display text-3xl font-bold">{duo ? (winner < 0 ? "Dead heat." : `Player ${winner + 1} takes it.`) : view.stars[0] === 3 ? "Flawless." : view.stars[0] >= 2 ? "Strong round." : "Round complete."}</h2>
+        <h2 className="mt-2 font-display text-3xl font-bold">{duo ? (winner < 0 ? (r.scores.length > 2 ? "Tie for first." : "Dead heat.") : `Player ${winner + 1} takes it.`) : view.stars[0] === 3 ? "Flawless." : view.stars[0] >= 2 ? "Strong round." : "Round complete."}</h2>
 
-        <div className={`mt-6 grid gap-4 ${duo ? "grid-cols-2" : ""}`}>
+        <div className={`mt-6 grid gap-4 ${duo ? "sm:grid-cols-2" : ""}`}>
           {r.scores.map((sc, i) => (
             <div key={i} className={`rounded-2xl border p-5 ${duo && winner === i ? "border-lime/60" : "border-line"} bg-panel-2`}>
               {duo && <p className="text-xs font-semibold uppercase tracking-wider text-mute">Player {i + 1}</p>}
